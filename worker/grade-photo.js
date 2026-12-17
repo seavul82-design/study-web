@@ -104,7 +104,7 @@ function validateResult(r) {
   if (!SUBJECTS.includes(r.subject)) return null;
   if (!Array.isArray(r.items) || r.items.length === 0 || r.items.length > 40) return null;
   const items = r.items.map(it => ({
-    no: String(it.no || "").slice(0, 8),
+    no: String(it.no || "").slice(0, 24),
     problem: String(it.problem || "").slice(0, 300),
     studentAnswer: String(it.studentAnswer || "판독불가").slice(0, 100),
     confidence: ["높음", "보통", "낮음"].includes(it.confidence) ? it.confidence : "낮음",
@@ -288,7 +288,7 @@ async function handleRegrade(request, env, cors) {
     return json({ ok: false, code: "bad_request", message: "다시 확인할 문항은 1~20개입니다." }, 400, cors);
   }
   const clean = items.map(it => ({
-    no: String(it && it.no || "").slice(0, 8),
+    no: String(it && it.no || "").slice(0, 24),
     problem: String(it && it.problem || "").trim().slice(0, 300),
     studentAnswer: String(it && it.studentAnswer || "").trim().slice(0, 100)
   })).filter(it => it.problem && it.studentAnswer);
@@ -325,7 +325,7 @@ async function handleRegrade(request, env, cors) {
     const list = raw && Array.isArray(raw.results) ? raw.results : null;
     if (!list || list.length === 0) return json({ ok: false, code: "parse", message: "다시 확인 결과를 읽지 못했습니다." }, 502, cors);
     const results = list.map(r => ({
-      no: String(r.no || "").slice(0, 8),
+      no: String(r.no || "").slice(0, 24),
       result: ["O", "△", "★"].includes(r.result) ? r.result : "△",
       correctAnswer: String(r.correctAnswer || "").slice(0, 60),
       explanation: String(r.explanation || "").slice(0, 200)
