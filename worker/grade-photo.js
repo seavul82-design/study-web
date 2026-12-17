@@ -30,11 +30,14 @@ const RESPONSE_SCHEMA = {
         type: "OBJECT",
         properties: {
           no: { type: "STRING" },
+          problem: { type: "STRING" },
+          studentAnswer: { type: "STRING" },
+          confidence: { type: "STRING", enum: ["높음", "보통", "낮음"] },
           result: { type: "STRING", enum: ["O", "△", "★"] },
           conceptCode: { type: "STRING" },
           explanation: { type: "STRING" }
         },
-        required: ["no", "result", "conceptCode", "explanation"]
+        required: ["no", "problem", "studentAnswer", "confidence", "result", "conceptCode", "explanation"]
       }
     },
     needsVideo: { type: "BOOLEAN" },
@@ -51,6 +54,9 @@ function systemPrompt(gradeLabel) {
     "result 기준: O = 맞음, △ = 부분 정답 또는 애매함, ★ = 틀림.",
     "conceptCode 는 문항의 핵심 개념을 [과목약자-번호] 형식으로 쓰세요. 예: [수-2], [영-1]. 확실하지 않으면 [기타-0].",
     "사진에 보이지 않는 문항은 만들지 마세요. 읽기 어려운 부분은 △ 로 표시하고 explanation 에 이유를 적으세요.",
+    "각 문항마다 problem 에는 문제 내용을 한두 문장으로 짧게 옮기세요(재채점에 쓰입니다).",
+    "studentAnswer 에는 학생이 사진에 적은 답을 그대로 옮기세요. 보이지 않으면 '판독불가'라고 쓰세요.",
+    "confidence 는 학생 답을 얼마나 확실히 읽었는지: 높음 / 보통 / 낮음 중 하나로 쓰세요.",
     "반드시 지정된 JSON 형식으로만 답하세요."
   ].join("\n");
 }
@@ -93,6 +99,9 @@ function validateResult(r) {
   if (!Array.isArray(r.items) || r.items.length === 0 || r.items.length > 40) return null;
   const items = r.items.map(it => ({
     no: String(it.no || "").slice(0, 8),
+    problem: String(it.problem || "").slice(0, 300),
+    studentAnswer: String(it.studentAnswer || "판독불가").slice(0, 100),
+    confidence: ["높음", "보통", "낮음"].includes(it.confidence) ? it.confidence : "낮음",
     result: ["O", "△", "★"].includes(it.result) ? it.result : "△",
     conceptCode: String(it.conceptCode || "[기타-0]").slice(0, 16),
     explanation: String(it.explanation || "").slice(0, 200)
@@ -237,6 +246,96 @@ async function handleAsk(request, env, cors) {
   }
 }
 
+const REGRADE_SCHEMA = {
+  type: "OBJECT",
+  properties: {
+    results: {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        properties: {
+          no: { type: "STRING" },
+          result: { type: "STRING", enum: ["O", "△", "★"] },
+          correctAnswer: { type: "STRING" },
+          explanation: { type: "STRING" }
+        },
+        required: ["no", "result", "correctAnswer", "explanation"]
+      }
+    }
+  },
+  required: ["results"]
+};
+
+// 학생이 고친 답만 다시 판정 (사진 없이 문제 내용 + 학생 답만 사용)
+async function handleRegrade(request, env, cors) {
+  let body;
+  try {
+    body = JSON.parse(await request.text());
+  } catch (e) {
+    return json({ ok: false, code: "bad_request" }, 400, cors);
+  }
+  const { student, subject, items } = body || {};
+  if (!STUDENTS[student]) return json({ ok: false, code: "bad_request", message: "학생 정보가 없습니다." }, 400, cors);
+  if (!Array.isArray(items) || items.length === 0 || items.length > 20) {
+    return json({ ok: false, code: "bad_request", message: "다시 확인할 문항은 1~20개입니다." }, 400, cors);
+  }
+  const clean = items.map(it => ({
+    no: String(it && it.no || "").slice(0, 8),
+    problem: String(it && it.problem || "").trim().slice(0, 300),
+    studentAnswer: String(it && it.studentAnswer || "").trim().slice(0, 100)
+  })).filter(it => it.problem && it.studentAnswer);
+  if (!clean.length) return json({ ok: false, code: "bad_request", message: "문제 내용과 학생 답이 필요합니다." }, 400, cors);
+
+  const minute = await bumpCounter(env, `r:${student}:${Math.floor(Date.now() / 60000)}`, parseInt(env.MINUTE_LIMIT || "4", 10), 120);
+  if (!minute.ok) return json({ ok: false, code: "limit_minute", message: "1분 뒤에 다시 시도해 주세요." }, 429, cors);
+  const day = await bumpCounter(env, `rg:${kstDay()}`, parseInt(env.REGRADE_DAILY_LIMIT || "60", 10), 90000);
+  if (!day.ok) return json({ ok: false, code: "limit_daily", message: "오늘 다시 확인 횟수를 모두 썼습니다." }, 429, cors);
+
+  const system = [
+    "당신은 한국 학생의 답을 확인하는 선생님입니다.",
+    `대상 학생: ${STUDENT_LEVEL[student]}.`,
+    "각 문항의 문제를 직접 풀어 정답(correctAnswer)을 짧게 구하세요.",
+    "학생 답과 비교해 result 를 정하세요: O = 맞음, △ = 부분 정답 또는 애매함, ★ = 틀림.",
+    "explanation 은 학생 학년이 이해할 쉬운 말로 짧게 쓰세요.",
+    "반드시 지정된 JSON 형식으로만 답하세요."
+  ].join("\n");
+  const text = [
+    SUBJECTS.includes(subject) ? `과목: ${subject}` : "",
+    ...clean.map(it => `${it.no}번 문제: ${it.problem}\n학생 답: ${it.studentAnswer}`)
+  ].filter(Boolean).join("\n\n");
+
+  const payload = {
+    systemInstruction: { parts: [{ text: system }] },
+    contents: [{ role: "user", parts: [{ text }] }],
+    generationConfig: { responseMimeType: "application/json", responseSchema: REGRADE_SCHEMA, temperature: 0.1 }
+  };
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  try {
+    const raw = await callGemini(env, payload, controller.signal);
+    const list = raw && Array.isArray(raw.results) ? raw.results : null;
+    if (!list || list.length === 0) return json({ ok: false, code: "parse", message: "다시 확인 결과를 읽지 못했습니다." }, 502, cors);
+    const results = list.map(r => ({
+      no: String(r.no || "").slice(0, 8),
+      result: ["O", "△", "★"].includes(r.result) ? r.result : "△",
+      correctAnswer: String(r.correctAnswer || "").slice(0, 60),
+      explanation: String(r.explanation || "").slice(0, 200)
+    }));
+    return json({ ok: true, results }, 200, cors);
+  } catch (e) {
+    const timedOut = e && e.name === "AbortError";
+    console.log("regrade-error:", e && e.message);
+    return json({
+      ok: false,
+      code: timedOut ? "timeout" : "upstream",
+      message: timedOut ? "시간이 너무 오래 걸렸습니다. 다시 시도해 주세요." : "다시 확인 서버에 문제가 있습니다. 잠시 후 다시 시도해 주세요."
+    }, 502, cors);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export default {
   async fetch(request, env) {
     const origin = request.headers.get("Origin");
@@ -244,13 +343,14 @@ export default {
     const path = new URL(request.url).pathname;
 
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
-    if (path !== "/api/grade-photo" && path !== "/api/ask-tutor") return json({ ok: false, code: "not_found" }, 404, cors);
+    if (path !== "/api/grade-photo" && path !== "/api/ask-tutor" && path !== "/api/regrade") return json({ ok: false, code: "not_found" }, 404, cors);
     if (request.method !== "POST") return json({ ok: false, code: "method" }, 405, cors);
 
     // 허용 도메인만 사용 가능
     if (!origin || !cors["Access-Control-Allow-Origin"]) return json({ ok: false, code: "origin" }, 403, cors);
 
     if (path === "/api/ask-tutor") return handleAsk(request, env, cors);
+    if (path === "/api/regrade") return handleRegrade(request, env, cors);
 
     let body;
     try {
