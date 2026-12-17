@@ -317,9 +317,11 @@
         return '<div class="p-2.5 rounded-lg border ' + (it.status === "pending" ? "border-rose-200 bg-rose-50/40" : "border-slate-200 bg-white") + '">' +
           '<div class="flex items-center gap-1.5 flex-wrap">' +
             '<span class="text-xs font-extrabold px-1.5 py-0.5 rounded ' + badgeCls(it.result) + '">' + esc(it.result) + '</span>' +
-            '<span class="text-xs font-bold text-slate-800">' + esc(it.no) + '번</span>' + conf +
+            '<span class="text-xs font-bold text-slate-800">' + esc(it.no) + '번</span>' +
+            '<span class="text-[11px] font-mono text-slate-500">' + esc(it.conceptCode) + '</span>' + conf +
           '</div>' +
           '<p class="text-[11px] text-slate-700 mt-1">읽은 답: <strong>' + esc(it.studentAnswer) + '</strong></p>' +
+          '<p class="text-[11px] text-slate-600 mt-0.5 break-words">' + esc(it.explanation) + '</p>' +
           '<p class="text-[10px] font-semibold mt-1 ' + statusCls + '">' + statusText + '</p>' +
           actions + errLine +
         '</div>';
