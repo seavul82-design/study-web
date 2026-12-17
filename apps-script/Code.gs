@@ -27,6 +27,7 @@ function doGet(e) {
   if (!isAuthorized_(p.token)) return json_({ ok: false, error: "unauthorized" });
   if (p.action === "ping") return json_({ ok: true, time: new Date().toISOString() });
   if (p.action === "list") return json_({ ok: true, records: listRecords_() });
+  if (p.action === "problems") return json_({ ok: true, problems: listProblems_(p.student) });   // problems.gs
   return json_({ ok: false, error: "unknown action" });
 }
 
