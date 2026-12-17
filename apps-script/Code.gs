@@ -42,6 +42,7 @@ function doPost(e) {
   if (!isAuthorized_(body.token)) return json_({ ok: false, error: "unauthorized" });
 
   if (body.action === "grade_reward") return rewardGrade_(body);   // rewards.gs
+  if (body.action === "reward_recalc") return rewardRecalc_();   // rewards.gs
 
   var payload = body.payload || {};
   if (payload.type !== "study_sync_v1" || !ALLOWED_STUDENTS[payload.student] || !payload.date) {

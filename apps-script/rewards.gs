@@ -1,18 +1,50 @@
 /**
  * 주간 상금 백데이터 (학생 화면에는 총액만, 문항별 금액은 서버에만 둡니다)
  * - 시트 탭 "reward_table": 날짜 | 학생 | 문항번호 | 과목 | 난이도 | 배정금액 | 판정 | 기록시각
- * - 하루 배정액: 월~금 3,000원 (2026-12-17·18 은 2,500원), 토·일 0원
- * - 문항 배정: 그날 학생의 전체 문항 가중치(L1=1, L2=2, L3=3)로 나눠 10원 단위, 끝전은 마지막(가장 높은 난이도) 문항에서 보정
+ * - 배정 금액: 비공개 고정표(REWARD_TABLE_ID, 날짜·학생·과목·난이도별 금액)에서 읽습니다.
+ *   같은 날짜·학생·과목·난이도 묶음의 채점 문항들이 묶음 금액을 나눠 갖고, 10원 단위, 끝전은 묶음의 마지막 문항에 넣습니다.
+ * - 고정표에 없는 묶음은 0원입니다.
  */
 var REWARD_SHEET = "reward_table";
 var REWARD_HEADER = ["날짜", "학생", "문항번호", "과목", "난이도", "배정금액", "판정", "기록시각"];
+var REWARD_TABLE_ID = "1D9ACab8Kfi2bBnq7HzdLCoPOBvUdgNLEU0-toFkKydg";   // 비공개_상금백데이터_2026-12-17_18 (소유자만 열람)
 var LEVEL_WEIGHT_ = { L1: 1, L2: 2, L3: 3 };
+var SUBJECT_MAP_ = { "수학": "수학", "영어": "영어", "국어": "국어", "과학": "과학", "사회": "사회", "역사": "사회", "일일점검": "일일점검" };
 
-function dayPool_(date) {
-  var dow = Number(Utilities.formatDate(new Date(date + "T12:00:00+09:00"), "Asia/Seoul", "u")); // 1=월 ... 7=일
-  if (dow > 5) return 0;
-  if (date === "2026-12-17" || date === "2026-12-18") return 2500;
-  return 3000;
+function loadFixedTable_() {
+  var values = SpreadsheetApp.openById(REWARD_TABLE_ID).getSheets()[0].getDataRange().getValues();
+  var map = {};
+  for (var i = 1; i < values.length; i++) {
+    var row = values[i];
+    var date = dateStr_(row[0]);
+    if (!date || !row[1]) continue;
+    map[date + "|" + row[1] + "|" + String(row[2]) + "|" + String(row[3])] = Number(row[5]) || 0;
+  }
+  return map;
+}
+
+// 같은 날짜·학생·과목·난이도 묶음마다 고정 금액을 문항 수로 나눕니다.
+function allocateAll_(rows, table) {
+  var groups = {};
+  rows.forEach(function (r, i) {
+    var key = dateStr_(r[0]) + "|" + r[1] + "|" + (SUBJECT_MAP_[r[3]] || r[3]) + "|" + r[4];
+    (groups[key] = groups[key] || []).push(i);
+  });
+  Object.keys(groups).forEach(function (key) {
+    var idx = groups[key];
+    var total = table[key] || 0;
+    var base = Math.floor(total / idx.length / 10) * 10;
+    var sum = 0;
+    idx.forEach(function (i) { rows[i][5] = base; sum += base; });
+    rows[idx[idx.length - 1]][5] = rows[idx[idx.length - 1]][5] + (total - sum);
+  });
+}
+
+function dayTableTotal_(table, date, student) {
+  return Object.keys(table).reduce(function (sum, k) {
+    var p = k.split("|");
+    return p[0] === date && p[1] === student ? sum + table[k] : sum;
+  }, 0);
 }
 
 function getRewardSheet_() {
@@ -38,27 +70,6 @@ function dateStr_(v) {
 }
 
 // 같은 날짜·학생의 문항 배정액을 전부 다시 계산합니다.
-function allocateDay_(rows, date, student) {
-  var pool = dayPool_(date);
-  var idx = [];
-  rows.forEach(function (r, i) {
-    if (dateStr_(r[0]) === date && r[1] === student) idx.push(i);
-  });
-  if (!idx.length) return;
-  var totalW = idx.reduce(function (s, i) { return s + (LEVEL_WEIGHT_[r_level_(rows[i])] || 1); }, 0);
-  var assigned = 0;
-  var topIdx = idx[0];
-  idx.forEach(function (i) {
-    var w = LEVEL_WEIGHT_[r_level_(rows[i])] || 1;
-    var amt = Math.floor((pool * w / totalW) / 10) * 10;
-    rows[i][5] = amt;
-    assigned += amt;
-    if (w >= (LEVEL_WEIGHT_[r_level_(rows[topIdx])] || 1)) topIdx = i;
-  });
-  rows[topIdx][5] = rows[topIdx][5] + (pool - assigned);
-}
-
-function r_level_(row) { return row[4]; }
 
 function rewardGrade_(body) {
   var date = String(body.date || "");
@@ -81,7 +92,7 @@ function rewardGrade_(body) {
       var result = ["O", "△", "★"].indexOf(it.result) >= 0 ? it.result : "△";
       rows.push([date, student, String(it.no || "").slice(0, 24), subject.slice(0, 10), level, 0, result, now]);
     });
-    allocateDay_(rows, date, student);
+    allocateAll_(rows, loadFixedTable_());
     if (sheet.getLastRow() > 1) sheet.getRange(2, 1, sheet.getLastRow() - 1, REWARD_HEADER.length).clearContent();
     if (rows.length) sheet.getRange(2, 1, rows.length, REWARD_HEADER.length).setValues(rows);
 
@@ -95,7 +106,7 @@ function rewardGrade_(body) {
         if (r[6] === "O") batchEarned += Number(r[5]) || 0;
       }
     });
-    return json_({ ok: true, batchEarned: batchEarned, batchAssigned: batchAssigned, dayEarned: dayEarned, dayAssigned: dayAssigned, dayPool: dayPool_(date) });
+    return json_({ ok: true, batchEarned: batchEarned, batchAssigned: batchAssigned, dayEarned: dayEarned, dayAssigned: dayAssigned, dayPool: dayTableTotal_(loadFixedTable_(), date, student) });
   } finally {
     lock.releaseLock();
   }
@@ -121,4 +132,19 @@ function rewardReport_() {
     }),
     weeks: Object.keys(weeks).map(function (k) { return weeks[k]; })
   };
+}
+
+// 고정표 기준으로 전체 배정 금액을 다시 계산합니다 (한 번 실행용).
+function rewardRecalc_() {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    var sheet = getRewardSheet_();
+    var rows = readRewardRows_(sheet);
+    allocateAll_(rows, loadFixedTable_());
+    if (rows.length) sheet.getRange(2, 1, rows.length, REWARD_HEADER.length).setValues(rows);
+    return json_({ ok: true, recalculated: rows.length });
+  } finally {
+    lock.releaseLock();
+  }
 }
