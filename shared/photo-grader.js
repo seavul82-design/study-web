@@ -293,13 +293,11 @@
         }
         var conf = it.confidence === "낮음" ? '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-900">읽기 어려움</span>' : "";
         var errLine = it.error ? '<p class="text-[11px] text-rose-700 mt-1">' + esc(it.error) + '</p>' : "";
-        var rewardText = it.result === "O" && it.reward ? '+' + money(it.reward) : "0원";
 
         return '<div class="p-2.5 rounded-lg border ' + (it.status === "pending" ? "border-rose-200 bg-rose-50/40" : "border-slate-200 bg-white") + '">' +
           '<div class="flex items-center gap-1.5 flex-wrap">' +
             '<span class="text-xs font-extrabold px-1.5 py-0.5 rounded ' + badgeCls(it.result) + '">' + esc(it.result) + '</span>' +
             '<span class="text-xs font-bold text-slate-800">' + esc(it.no) + '번</span>' + conf +
-            '<span class="ml-auto text-xs font-bold text-slate-800">' + rewardText + '</span>' +
           '</div>' +
           '<p class="text-[11px] text-slate-700 mt-1">읽은 답: <strong>' + esc(it.studentAnswer) + '</strong></p>' +
           '<p class="text-[10px] font-semibold mt-1 ' + statusCls + '">' + statusText + '</p>' +
@@ -314,17 +312,17 @@
         saveBlock =
           (pendingCount ? '<p class="text-[11px] text-rose-700 font-semibold">확인 필요 ' + pendingCount + '개는 저장되지 않습니다. 확인하거나 답을 고쳐 주세요.</p>' : "") +
           (saveCount
-            ? '<button type="button" id="pg-save" class="w-full text-xs font-bold text-white bg-slate-800 rounded-lg py-2.5 active:scale-95">확인한 오답 ' + saveCount + '개 저장 · 획득 상금 기록</button>'
+            ? '<button type="button" id="pg-save" class="w-full text-xs font-bold text-white bg-slate-800 rounded-lg py-2.5 active:scale-95">확인한 오답 ' + saveCount + '개 저장</button>'
             : (pendingCount ? "" : (earned > 0
-                ? '<button type="button" id="pg-save" class="w-full text-xs font-bold text-white bg-slate-800 rounded-lg py-2.5 active:scale-95">획득 상금 기록하기</button>'
+                ? '<button type="button" id="pg-save" class="w-full text-xs font-bold text-white bg-slate-800 rounded-lg py-2.5 active:scale-95">채점 결과 저장하기</button>'
                 : '<p class="text-[11px] text-emerald-700 font-semibold">저장할 오답이 없어요.</p>')));
       }
 
       resultEl.innerHTML =
-        '<div class="rounded-xl bg-amber-50 border border-amber-200 p-4 text-center">' +
-          '<p class="text-[11px] font-bold text-amber-800">획득 상금</p>' +
-          '<p class="text-3xl font-extrabold text-amber-900 mt-1" id="pg-earned">' + money(earned) + '</p>' +
-          '<p class="text-[10px] text-amber-700 mt-1">맞힌 문항 상금 합계</p>' +
+        '<div class="rounded-lg bg-slate-50 border border-slate-200 p-2.5">' +
+          '<div class="flex items-center justify-between"><span class="text-xs font-bold text-slate-800">' + esc(R.subject) + '</span></div>' +
+          '<p class="text-[11px] text-slate-600 mt-1">' + esc(R.summary) + '</p>' +
+          (R.needsVideo && R.videoTopic ? '<p class="text-[11px] text-indigo-700 mt-1">개념 보충 추천: ' + esc(R.videoTopic) + '</p>' : '') +
         '</div>' +
         rows +
         saveBlock +
