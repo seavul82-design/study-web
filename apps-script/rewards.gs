@@ -79,7 +79,7 @@ function rewardGrade_(body) {
     items.forEach(function (it) {
       var level = LEVEL_WEIGHT_[it.level] ? it.level : "L1";
       var result = ["O", "△", "★"].indexOf(it.result) >= 0 ? it.result : "△";
-      rows.push([date, student, String(it.no || "").slice(0, 8), subject.slice(0, 10), level, 0, result, now]);
+      rows.push([date, student, String(it.no || "").slice(0, 24), subject.slice(0, 10), level, 0, result, now]);
     });
     allocateDay_(rows, date, student);
     if (sheet.getLastRow() > 1) sheet.getRange(2, 1, sheet.getLastRow() - 1, REWARD_HEADER.length).clearContent();
