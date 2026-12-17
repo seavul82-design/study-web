@@ -162,6 +162,8 @@ function rewardGrade_(body) {
         return !(dateStr_(r[0]) === date && r[1] === student && batchSubjects[String(r[3])]);
       });
       items.forEach(function (it) {
+        // 난이도 코드가 인쇄된 학습자료(printed 가 true 이거나 값 없음)는 히든 대상이 아닙니다.
+        if (it.printed !== false) return;
         var level = LEVEL_WEIGHT_[it.level] ? it.level : "L1";
         var result = ["O", "△", "★"].indexOf(it.result) >= 0 ? it.result : "△";
         var subj = String(it.subject || subject).slice(0, 10);
