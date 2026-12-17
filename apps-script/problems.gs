@@ -117,6 +117,10 @@ function installTrigger() {
   ScriptApp.getProjectTriggers().forEach(function (t) {
     if (t.getHandlerFunction() === "syncProblems") ScriptApp.deleteTrigger(t);
   });
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (t.getHandlerFunction() === "shareStudentMaterials") ScriptApp.deleteTrigger(t);
+  });
   ScriptApp.newTrigger("syncProblems").timeBased().everyMinutes(30).create();
-  return "trigger installed";
+  ScriptApp.newTrigger("shareStudentMaterials").timeBased().everyMinutes(30).create();
+  return "triggers installed";
 }

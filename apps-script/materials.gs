@@ -36,6 +36,26 @@ function latestMonthFolder_() {
   return best;
 }
 
+/* 학생 자료 PDF(학생N·반월중1·서경초5 표시가 있는 파일)를 "링크가 있는 사람 - 보기"로 공개합니다.
+ * 2027 교과서 목록처럼 학생 표시가 없는 파일은 건드리지 않습니다. 이미 공개된 파일은 건너뜁니다. */
+function shareStudentMaterials() {
+  var folder = latestMonthFolder_();
+  if (!folder) return 0;
+  var changed = 0;
+  var it = folder.getFiles();
+  while (it.hasNext()) {
+    var f = it.next();
+    if (f.getMimeType() !== MimeType.PDF) continue;
+    if (materialTargets_(f.getName()).length === 0) continue;
+    if (f.getSharingAccess() !== DriveApp.Access.ANYONE_WITH_LINK || f.getSharingPermission() !== DriveApp.Permission.VIEW) {
+      f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+      changed++;
+    }
+  }
+  Logger.log("공개 설정 변경 " + changed + "개");
+  return changed;
+}
+
 /* student: s1|s2|s3 이면 해당 학생 자료, parent 이면 전체 PDF */
 function listMaterials_(student) {
   var folder = latestMonthFolder_();

@@ -20,6 +20,18 @@
       .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
 
+  // 금액 표시: 1234 -> "1,234원" (없으면 0원)
+  function money(n) {
+    return (Math.round(Number(n) || 0)).toLocaleString("ko-KR") + "원";
+  }
+
+  // 맞힌(O) 문항의 상금 합계. 확인·정정 후의 판정 기준으로 계산합니다.
+  function earnedAmount(items) {
+    return items.reduce(function (sum, it) {
+      return sum + (it.result === "O" ? Math.max(0, Math.round(Number(it.reward) || 0)) : 0);
+    }, 0);
+  }
+
   /* 사진 줄이기 · JPEG 압축 (긴 변 1280px, 0.75 → 부족하면 1024px, 0.6) */
   function compress(file) {
     var url = URL.createObjectURL(file);
@@ -225,6 +237,7 @@
           no: it.no, problem: it.problem || "", conceptCode: it.conceptCode,
           studentAnswer: it.studentAnswer || "판독불가", confidence: it.confidence || "보통",
           result: it.result, explanation: it.explanation,
+          reward: Math.max(0, Math.round(Number(it.reward) || 0)),
           correctAnswer: "", corrected: false,
           status: auto ? "auto" : "pending", editing: false, busy: false, error: ""
         };
@@ -247,6 +260,7 @@
       if (!R) return;
       var items = R.items;
       var correct = items.filter(function (it) { return it.result === "O"; }).length;
+      var earned = earnedAmount(items);
       var pendingCount = items.filter(function (it) { return it.status === "pending" && it.result !== "O"; }).length;
       var saveCount = items.filter(function (it) { return (it.status === "confirmed" || it.status === "corrected") && it.result !== "O"; }).length;
 
@@ -278,18 +292,16 @@
             '</div>';
         }
         var conf = it.confidence === "낮음" ? '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-900">읽기 어려움</span>' : "";
-        var corrAns = it.corrected && it.correctAnswer ? '<p class="text-[11px] text-slate-700 mt-0.5">정답: ' + esc(it.correctAnswer) + '</p>' : "";
         var errLine = it.error ? '<p class="text-[11px] text-rose-700 mt-1">' + esc(it.error) + '</p>' : "";
+        var rewardText = it.result === "O" && it.reward ? '+' + money(it.reward) : "0원";
 
         return '<div class="p-2.5 rounded-lg border ' + (it.status === "pending" ? "border-rose-200 bg-rose-50/40" : "border-slate-200 bg-white") + '">' +
           '<div class="flex items-center gap-1.5 flex-wrap">' +
             '<span class="text-xs font-extrabold px-1.5 py-0.5 rounded ' + badgeCls(it.result) + '">' + esc(it.result) + '</span>' +
-            '<span class="text-xs font-bold text-slate-800">' + esc(it.no) + '번</span>' +
-            '<span class="text-[11px] font-mono text-slate-500">' + esc(it.conceptCode) + '</span>' + conf +
+            '<span class="text-xs font-bold text-slate-800">' + esc(it.no) + '번</span>' + conf +
+            '<span class="ml-auto text-xs font-bold text-slate-800">' + rewardText + '</span>' +
           '</div>' +
           '<p class="text-[11px] text-slate-700 mt-1">읽은 답: <strong>' + esc(it.studentAnswer) + '</strong></p>' +
-          '<p class="text-[11px] text-slate-600 mt-0.5 break-words">' + esc(it.explanation) + '</p>' +
-          corrAns +
           '<p class="text-[10px] font-semibold mt-1 ' + statusCls + '">' + statusText + '</p>' +
           actions + errLine +
         '</div>';
@@ -302,15 +314,17 @@
         saveBlock =
           (pendingCount ? '<p class="text-[11px] text-rose-700 font-semibold">확인 필요 ' + pendingCount + '개는 저장되지 않습니다. 확인하거나 답을 고쳐 주세요.</p>' : "") +
           (saveCount
-            ? '<button type="button" id="pg-save" class="w-full text-xs font-bold text-white bg-slate-800 rounded-lg py-2.5 active:scale-95">확인한 오답 ' + saveCount + '개 저장</button>'
-            : (pendingCount ? "" : '<p class="text-[11px] text-emerald-700 font-semibold">모두 맞혔습니다. 저장할 오답이 없어요.</p>'));
+            ? '<button type="button" id="pg-save" class="w-full text-xs font-bold text-white bg-slate-800 rounded-lg py-2.5 active:scale-95">확인한 오답 ' + saveCount + '개 저장 · 획득 상금 기록</button>'
+            : (pendingCount ? "" : (earned > 0
+                ? '<button type="button" id="pg-save" class="w-full text-xs font-bold text-white bg-slate-800 rounded-lg py-2.5 active:scale-95">획득 상금 기록하기</button>'
+                : '<p class="text-[11px] text-emerald-700 font-semibold">저장할 오답이 없어요.</p>')));
       }
 
       resultEl.innerHTML =
-        '<div class="rounded-lg bg-slate-50 border border-slate-200 p-2.5">' +
-          '<div class="flex items-center justify-between"><span class="text-xs font-bold text-slate-800">' + esc(R.subject) + ' · 맞힌 ' + correct + ' / 전체 ' + items.length + '</span></div>' +
-          '<p class="text-[11px] text-slate-600 mt-1">' + esc(R.summary) + '</p>' +
-          (R.needsVideo && R.videoTopic ? '<p class="text-[11px] text-indigo-700 mt-1">개념 보충 추천: ' + esc(R.videoTopic) + '</p>' : '') +
+        '<div class="rounded-xl bg-amber-50 border border-amber-200 p-4 text-center">' +
+          '<p class="text-[11px] font-bold text-amber-800">획득 상금</p>' +
+          '<p class="text-3xl font-extrabold text-amber-900 mt-1" id="pg-earned">' + money(earned) + '</p>' +
+          '<p class="text-[10px] text-amber-700 mt-1">맞힌 문항 상금 합계</p>' +
         '</div>' +
         rows +
         saveBlock +
@@ -374,20 +388,23 @@
       var chosen = R.items.filter(function (it) {
         return (it.status === "confirmed" || it.status === "corrected") && it.result !== "O";
       });
-      if (!chosen.length) { setStatus("저장할 확인된 오답이 없습니다.", "err"); return; }
       var correct = R.items.filter(function (it) { return it.result === "O"; }).length;
+      var earned = earnedAmount(R.items);
+      if (!chosen.length && earned <= 0) { setStatus("저장할 내용이 없습니다.", "err"); return; }
       try {
         if (opts.onSave) opts.onSave({
           subject: R.subject,
           summary: R.summary,
           totalCount: R.items.length,
           correctCount: correct,
+          earned: earned,
           items: chosen.map(function (it) {
             return {
               no: it.no,
               result: it.result,
               conceptCode: it.conceptCode,
-              explanation: (it.corrected ? "(학생 정정) " : "") + it.explanation
+              explanation: (it.corrected ? "(학생 정정) " : "") + it.explanation,
+              reward: Math.max(0, Math.round(Number(it.reward) || 0))
             };
           })
         });

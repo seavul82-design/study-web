@@ -131,6 +131,9 @@
     <!-- 학습 자료 PDF (shared/materials.js) -->
     <div id="materials-slot"></div>
 
+    <!-- 학생별 누적 획득 상금 (renderDashboard에서 채움) -->
+    <div id="prize-summary"></div>
+
     <!-- Daily History & Timeline -->
     <section class="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
       <div class="flex items-center justify-between">
@@ -307,6 +310,32 @@
         `).join("");
       }
 
+      // 학생별 누적 획득 상금 (사진 채점 타임라인의 prize 합계)
+      const prizeEl = document.getElementById("prize-summary");
+      const prizeRows = Object.keys(STUDENT_META).map(key => {
+        const total = filtered
+          .filter(r => r.student === key)
+          .flatMap(r => Array.isArray(r.timeline) ? r.timeline : [])
+          .reduce((acc, t) => acc + (Number(t.prize) || 0), 0);
+        return { key, total };
+      });
+      prizeEl.innerHTML = `
+        <section class="bg-white rounded-xl border border-slate-200 p-4 space-y-2">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold text-slate-800">학생별 누적 획득 상금</h2>
+            <span class="text-[11px] text-slate-500">사진 채점 기준</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            ${prizeRows.map(p => {
+              const meta = STUDENT_META[p.key] || { label: p.key };
+              return `<div class="p-3 rounded-xl border border-slate-200 bg-slate-50/70">
+                <p class="text-[11px] font-bold text-slate-600">${escapeHtml(meta.label)}</p>
+                <p class="text-lg font-extrabold text-amber-800">${Math.round(p.total).toLocaleString("ko-KR")}원</p>
+              </div>`;
+            }).join("")}
+          </div>
+        </section>`;
+
       // History & Timeline
       const histEl = document.getElementById("history-list");
       if (filtered.length === 0) {
@@ -334,7 +363,7 @@
                   <div class="space-y-1 border-l-2 border-blue-200 pl-3 ml-1">
                     ${tl.map(t => `
                       <div class="text-xs flex items-center justify-between gap-2">
-                        <span class="text-slate-800"><strong class="text-blue-700">${escapeHtml(t.subject)}</strong> · ${escapeHtml(t.status || "완료")}${t.source === "photo" ? ' <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-violet-100 text-violet-800">📸 자동채점</span>' : ""}${t.summary ? ` · <strong class="text-emerald-700">${escapeHtml(t.summary)}</strong>` : ""}</span>
+                        <span class="text-slate-800"><strong class="text-blue-700">${escapeHtml(t.subject)}</strong> · ${escapeHtml(t.status || "완료")}${t.source === "photo" ? ' <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-violet-100 text-violet-800">📸 자동채점</span>' : ""}${t.summary ? ` · <strong class="text-emerald-700">${escapeHtml(t.summary)}</strong>` : ""}${Number(t.prize) > 0 ? ` · <strong class="text-amber-800">🏅 ${Math.round(Number(t.prize)).toLocaleString("ko-KR")}원</strong>` : ""}</span>
                         <span class="text-[11px] font-mono text-slate-500 shrink-0">${escapeHtml(t.start || "--:--")} ~ ${escapeHtml(t.end || "--:--")}</span>
                       </div>
                     `).join("")}
