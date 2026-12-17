@@ -118,7 +118,10 @@ async function callGemini(env, body, signal) {
     headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
     body: JSON.stringify(body)
   });
-  if (!res.ok) throw new Error("upstream " + res.status);
+  if (!res.ok) {
+    const detail = (await res.text()).slice(0, 300);
+    throw new Error("upstream " + res.status + " " + detail);
+  }
   const data = await res.json();
   const text = data && data.candidates && data.candidates[0] && data.candidates[0].content &&
     data.candidates[0].content.parts && data.candidates[0].content.parts[0] &&
@@ -193,6 +196,7 @@ export default {
       return json({ ok: true, result }, 200, cors);
     } catch (e) {
       const timedOut = e && e.name === "AbortError";
+      console.log("grade-error:", e && e.message);
       return json({
         ok: false,
         code: timedOut ? "timeout" : "upstream",
