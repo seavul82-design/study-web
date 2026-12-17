@@ -20,13 +20,6 @@
       .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
 
-  // 맞힌(O) 문항의 상금 합계. 확인·정정 후의 판정 기준으로 계산합니다.
-  function earnedAmount(items) {
-    return items.reduce(function (sum, it) {
-      return sum + (it.result === "O" ? Math.max(0, Math.round(Number(it.reward) || 0)) : 0);
-    }, 0);
-  }
-
   /* 사진 줄이기 · JPEG 압축 (긴 변 1280px, 0.75 → 부족하면 1024px, 0.6) */
   function compress(file) {
     var url = URL.createObjectURL(file);
@@ -232,7 +225,7 @@
           no: it.no, problem: it.problem || "", conceptCode: it.conceptCode,
           studentAnswer: it.studentAnswer || "판독불가", confidence: it.confidence || "보통",
           result: it.result, explanation: it.explanation,
-          reward: Math.max(0, Math.round(Number(it.reward) || 0)),
+          level: ["L1", "L2", "L3"].indexOf(it.level) >= 0 ? it.level : "L1",
           correctAnswer: "", corrected: false,
           status: auto ? "auto" : "pending", editing: false, busy: false, error: ""
         };
@@ -244,6 +237,38 @@
       state.saved = false;
       setStatus("채점 완료. 읽은 답을 확인해 주세요.", "ok");
       drawResult();
+      fetchReward();
+    }
+
+    // 획득 상금 총액은 서버(Apps Script)에서만 계산합니다. 문항별 금액은 받지 않습니다.
+    function fetchReward() {
+      var R = state.result;
+      if (!R || !CFG.syncUrl || !CFG.token) { R.rewardTotal = 0; drawResult(); return; }
+      R.rewardTotal = null;
+      drawResult();
+      var today = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+      fetch(CFG.syncUrl, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({
+          token: CFG.token, action: "grade_reward", student: opts.student, date: today, subject: R.subject,
+          items: R.items.map(function (it) { return { no: it.no, result: it.result, level: it.level }; })
+        })
+      }).then(function (res) { return res.json(); })
+        .then(function (j) {
+          if (state.result !== R) return;
+          R.rewardTotal = j && j.ok ? j.batchEarned : 0;
+          drawResult();
+        })
+        .catch(function () {
+          if (state.result !== R) return;
+          R.rewardTotal = 0;
+          drawResult();
+        });
+    }
+
+    function won(n) {
+      return (Math.round(Number(n) || 0)).toLocaleString("ko-KR") + "원";
     }
 
     function badgeCls(res) {
@@ -255,7 +280,7 @@
       if (!R) return;
       var items = R.items;
       var correct = items.filter(function (it) { return it.result === "O"; }).length;
-      var earned = earnedAmount(items);
+      var earned = R.rewardTotal;
       var pendingCount = items.filter(function (it) { return it.status === "pending" && it.result !== "O"; }).length;
       var saveCount = items.filter(function (it) { return (it.status === "confirmed" || it.status === "corrected") && it.result !== "O"; }).length;
 
@@ -314,6 +339,10 @@
       }
 
       resultEl.innerHTML =
+        '<div class="rounded-xl bg-amber-50 border border-amber-200 p-4 text-center">' +
+          '<p class="text-[11px] font-bold text-amber-800">이번 채점 획득 상금</p>' +
+          '<p class="text-3xl font-extrabold text-amber-900 mt-1" id="pg-earned">' + (R.rewardTotal == null ? "계산 중…" : won(earned)) + '</p>' +
+        '</div>' +
         '<div class="rounded-lg bg-slate-50 border border-slate-200 p-2.5">' +
           '<div class="flex items-center justify-between"><span class="text-xs font-bold text-slate-800">' + esc(R.subject) + '</span></div>' +
           '<p class="text-[11px] text-slate-600 mt-1">' + esc(R.summary) + '</p>' +
@@ -371,7 +400,7 @@
         it.corrected = true;
         it.status = "corrected";
         it.editing = false;
-        drawResult();
+        fetchReward();
       });
     }
 
@@ -382,7 +411,7 @@
         return (it.status === "confirmed" || it.status === "corrected") && it.result !== "O";
       });
       var correct = R.items.filter(function (it) { return it.result === "O"; }).length;
-      var earned = earnedAmount(R.items);
+      var earned = R.rewardTotal || 0;
       if (!chosen.length && earned <= 0) { setStatus("저장할 내용이 없습니다.", "err"); return; }
       try {
         if (opts.onSave) opts.onSave({
@@ -396,8 +425,7 @@
               no: it.no,
               result: it.result,
               conceptCode: it.conceptCode,
-              explanation: (it.corrected ? "(학생 정정) " : "") + it.explanation,
-              reward: Math.max(0, Math.round(Number(it.reward) || 0))
+              explanation: (it.corrected ? "(학생 정정) " : "") + it.explanation
             };
           })
         });

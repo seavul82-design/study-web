@@ -131,8 +131,8 @@
     <!-- 학습 자료 PDF (shared/materials.js) -->
     <div id="materials-slot"></div>
 
-    <!-- 학생별 누적 획득 상금 (renderDashboard에서 채움) -->
-    <div id="prize-summary"></div>
+    <!-- 주간 상금 백데이터 (loadRewards에서 채움) -->
+    <div id="rewards-slot"></div>
 
     <!-- Daily History & Timeline -->
     <section class="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
@@ -310,32 +310,6 @@
         `).join("");
       }
 
-      // 학생별 누적 획득 상금 (사진 채점 타임라인의 prize 합계)
-      const prizeEl = document.getElementById("prize-summary");
-      const prizeRows = Object.keys(STUDENT_META).map(key => {
-        const total = filtered
-          .filter(r => r.student === key)
-          .flatMap(r => Array.isArray(r.timeline) ? r.timeline : [])
-          .reduce((acc, t) => acc + (Number(t.prize) || 0), 0);
-        return { key, total };
-      });
-      prizeEl.innerHTML = `
-        <section class="bg-white rounded-xl border border-slate-200 p-4 space-y-2">
-          <div class="flex items-center justify-between">
-            <h2 class="text-sm font-bold text-slate-800">학생별 누적 획득 상금</h2>
-            <span class="text-[11px] text-slate-500">사진 채점 기준</span>
-          </div>
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            ${prizeRows.map(p => {
-              const meta = STUDENT_META[p.key] || { label: p.key };
-              return `<div class="p-3 rounded-xl border border-slate-200 bg-slate-50/70">
-                <p class="text-[11px] font-bold text-slate-600">${escapeHtml(meta.label)}</p>
-                <p class="text-lg font-extrabold text-amber-800">${Math.round(p.total).toLocaleString("ko-KR")}원</p>
-              </div>`;
-            }).join("")}
-          </div>
-        </section>`;
-
       // History & Timeline
       const histEl = document.getElementById("history-list");
       if (filtered.length === 0) {
@@ -363,7 +337,7 @@
                   <div class="space-y-1 border-l-2 border-blue-200 pl-3 ml-1">
                     ${tl.map(t => `
                       <div class="text-xs flex items-center justify-between gap-2">
-                        <span class="text-slate-800"><strong class="text-blue-700">${escapeHtml(t.subject)}</strong> · ${escapeHtml(t.status || "완료")}${t.source === "photo" ? ' <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-violet-100 text-violet-800">📸 자동채점</span>' : ""}${t.summary ? ` · <strong class="text-emerald-700">${escapeHtml(t.summary)}</strong>` : ""}${Number(t.prize) > 0 ? ` · <strong class="text-amber-800">🏅 ${Math.round(Number(t.prize)).toLocaleString("ko-KR")}원</strong>` : ""}</span>
+                        <span class="text-slate-800"><strong class="text-blue-700">${escapeHtml(t.subject)}</strong> · ${escapeHtml(t.status || "완료")}${t.source === "photo" ? ' <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-violet-100 text-violet-800">📸 자동채점</span>' : ""}${t.summary ? ` · <strong class="text-emerald-700">${escapeHtml(t.summary)}</strong>` : ""}</span>
                         <span class="text-[11px] font-mono text-slate-500 shrink-0">${escapeHtml(t.start || "--:--")} ~ ${escapeHtml(t.end || "--:--")}</span>
                       </div>
                     `).join("")}
@@ -610,6 +584,74 @@
     // 학습 자료 PDF 목록 (전체, shared/materials.js)
     if (window.Materials) {
       Materials.mount({ container: document.getElementById("materials-slot"), student: "parent" });
+      loadRewards();
+    }
+
+    // 주간 상금 백데이터 (부모 전용). Apps Script rewards 액션으로 reward_table을 읽습니다.
+    async function loadRewards() {
+      const slot = document.getElementById("rewards-slot");
+      const CFG = window.STUDY_CONFIG || {};
+      if (!CFG.syncUrl || !CFG.token) { slot.innerHTML = ""; return; }
+      slot.innerHTML = `<p class="text-xs text-slate-400">상금 기록을 불러오는 중…</p>`;
+      let j = null;
+      try {
+        const res = await fetch(CFG.syncUrl + "?action=rewards&token=" + encodeURIComponent(CFG.token));
+        j = await res.json();
+      } catch (e) { j = null; }
+      if (!j || !j.ok) { slot.innerHTML = `<p class="text-xs text-rose-700">상금 기록을 불러오지 못했습니다.</p>`; return; }
+
+      // 이번 주(월요일 시작, 한국 시간) 기준
+      const kst = new Date(Date.now() + 9 * 3600 * 1000);
+      const dow = (kst.getUTCDay() + 6) % 7;
+      const monday = new Date(kst.getTime() - dow * 86400000).toISOString().slice(0, 10);
+      const won = n => Math.round(Number(n) || 0).toLocaleString("ko-KR") + "원";
+      const weekOf = (s) => (j.weeks || []).find(w => w.student === s && w.weekStart === monday) || { assigned: 0, earned: 0 };
+
+      const cards = Object.keys(STUDENT_META).map(key => {
+        const w = weekOf(key);
+        const meta = STUDENT_META[key];
+        return `<div class="p-3 rounded-xl border border-slate-200 bg-slate-50/70">
+          <p class="text-[11px] font-bold text-slate-600">${escapeHtml(meta.label)}</p>
+          <p class="text-lg font-extrabold text-amber-800">${won(w.earned).replace("원", "")} / 15,000원</p>
+          <p class="text-[11px] text-slate-500">이번 주 배정 ${won(w.assigned)}</p>
+        </div>`;
+      }).join("");
+
+      const rows = (j.rows || []).slice().sort((a, b) => (b.date < a.date ? -1 : b.date > a.date ? 1 : 0));
+      const detail = rows.length ? rows.map(r => {
+        const meta = STUDENT_META[r.student] || { label: r.student };
+        const got = r.result === "O";
+        return `<tr class="border-t border-slate-100">
+          <td class="px-2 py-1.5 text-xs">${escapeHtml(r.date)}</td>
+          <td class="px-2 py-1.5 text-xs">${escapeHtml(meta.label)}</td>
+          <td class="px-2 py-1.5 text-xs">${escapeHtml(r.subject)} ${escapeHtml(r.no)}번</td>
+          <td class="px-2 py-1.5 text-xs font-mono">${escapeHtml(r.level)}</td>
+          <td class="px-2 py-1.5 text-xs text-right">${won(r.amount)}</td>
+          <td class="px-2 py-1.5 text-xs">${escapeHtml(r.result)}</td>
+          <td class="px-2 py-1.5 text-xs text-right font-bold ${got ? "text-amber-800" : "text-slate-400"}">${got ? won(r.amount) : "0원"}</td>
+        </tr>`;
+      }).join("") : `<tr><td colspan="7" class="px-2 py-3 text-xs text-center text-slate-400">기록이 없습니다.</td></tr>`;
+
+      slot.innerHTML = `
+        <section class="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold text-slate-800">주간 상금 (백데이터)</h2>
+            <span class="text-[11px] text-slate-500">이번 주 시작 ${monday} · 월~금 3,000원/일</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">${cards}</div>
+          <details>
+            <summary class="text-xs font-bold text-slate-700 cursor-pointer">문항별 배정·획득 내역 보기</summary>
+            <div class="overflow-x-auto mt-2">
+              <table class="w-full text-left">
+                <thead><tr class="text-[11px] text-slate-500">
+                  <th class="px-2 py-1">날짜</th><th class="px-2 py-1">학생</th><th class="px-2 py-1">과목·문항</th>
+                  <th class="px-2 py-1">난이도</th><th class="px-2 py-1 text-right">배정</th><th class="px-2 py-1">판정</th><th class="px-2 py-1 text-right">획득</th>
+                </tr></thead>
+                <tbody>${detail}</tbody>
+              </table>
+            </div>
+          </details>
+        </section>`;
     }
   </script>
 </body>

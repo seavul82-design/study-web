@@ -36,9 +36,9 @@ const RESPONSE_SCHEMA = {
           result: { type: "STRING", enum: ["O", "△", "★"] },
           conceptCode: { type: "STRING" },
           explanation: { type: "STRING" },
-          reward: { type: "INTEGER" }
+          level: { type: "STRING", enum: ["L1", "L2", "L3"] }
         },
-        required: ["no", "problem", "studentAnswer", "confidence", "result", "conceptCode", "explanation", "reward"]
+        required: ["no", "problem", "studentAnswer", "confidence", "result", "conceptCode", "explanation", "level"]
       }
     },
     needsVideo: { type: "BOOLEAN" },
@@ -56,7 +56,7 @@ function systemPrompt(gradeLabel) {
     "conceptCode 는 문항의 핵심 개념을 [과목약자-번호] 형식으로 쓰세요. 예: [수-2], [영-1]. 확실하지 않으면 [기타-0].",
     "사진에 보이지 않는 문항은 만들지 마세요. 읽기 어려운 부분은 △ 로 표시하고 explanation 에 이유를 적으세요.",
     "각 문항마다 problem 에는 문제 내용을 한두 문장으로 짧게 옮기세요(재채점에 쓰입니다).",
-    "문항 옆에 [하 · 50원], [중 · 100원], [상 · 150원] 같은 금액 표시가 있으면 그 숫자만 reward 에 쓰세요(원 단위 정수). 금액 표시가 없으면 0.",
+    "문항 옆의 난이도 코드 [L1] 또는 [L2] 또는 [L3]을 level 에 그대로 쓰세요. 코드가 안 보이면 L1 로 쓰세요. 금액은 쓰지 마세요.",
     "studentAnswer 에는 학생이 사진에 적은 답을 그대로 옮기세요. 보이지 않으면 '판독불가'라고 쓰세요.",
     "confidence 는 학생 답을 얼마나 확실히 읽었는지: 높음 / 보통 / 낮음 중 하나로 쓰세요.",
     "반드시 지정된 JSON 형식으로만 답하세요."
@@ -107,7 +107,7 @@ function validateResult(r) {
     result: ["O", "△", "★"].includes(it.result) ? it.result : "△",
     conceptCode: String(it.conceptCode || "[기타-0]").slice(0, 16),
     explanation: String(it.explanation || "").slice(0, 200),
-    reward: Math.min(100000, Math.max(0, Math.round(Number(it.reward) || 0)))
+    level: ["L1", "L2", "L3"].includes(it.level) ? it.level : "L1"
   }));
   const correct = items.filter(i => i.result === "O").length;
   return {

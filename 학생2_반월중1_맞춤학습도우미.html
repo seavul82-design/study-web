@@ -1331,7 +1331,6 @@
         end: hm,
         status: "사진 채점",
         source: "photo",
-        prize: Math.max(0, Math.round(Number(data.earned) || 0)),
         summary: data.correctCount + "/" + data.totalCount + " 정답"
       });
       saveState();

@@ -28,6 +28,7 @@ function doGet(e) {
   if (p.action === "ping") return json_({ ok: true, time: new Date().toISOString() });
   if (p.action === "list") return json_({ ok: true, records: listRecords_() });
   if (p.action === "problems") return json_({ ok: true, problems: listProblems_(p.student) });   // problems.gs
+  if (p.action === "rewards") return json_(Object.assign({ ok: true }, rewardReport_()));   // rewards.gs
   return json_({ ok: false, error: "unknown action" });
 }
 
@@ -39,6 +40,8 @@ function doPost(e) {
     return json_({ ok: false, error: "bad json" });
   }
   if (!isAuthorized_(body.token)) return json_({ ok: false, error: "unauthorized" });
+
+  if (body.action === "grade_reward") return rewardGrade_(body);   // rewards.gs
 
   var payload = body.payload || {};
   if (payload.type !== "study_sync_v1" || !ALLOWED_STUDENTS[payload.student] || !payload.date) {
