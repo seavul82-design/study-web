@@ -73,6 +73,7 @@ function dateStr_(v) {
 // 맞은(O) 문항 배점 × 100원, 날짜·학생별 하루 2,000원 한도.
 var HIDDEN_SHEET = "hidden_bonus";
 var HIDDEN_HEADER = ["날짜", "학생", "문항번호", "과목", "난이도", "판정", "점수", "히든금액", "기록시각"];
+var HIDDEN_START_DATE = "2026-12-21";  // 히든 보너스 적용 시작일 (이 날짜부터 적립)
 var HIDDEN_UNIT = 100;
 var HIDDEN_DAY_CAP = 2000;
 
@@ -154,20 +155,22 @@ function rewardGrade_(body) {
     if (sheet.getLastRow() > 1) sheet.getRange(2, 1, sheet.getLastRow() - 1, REWARD_HEADER.length).clearContent();
     if (rows.length) sheet.getRange(2, 1, rows.length, REWARD_HEADER.length).setValues(rows);
 
-    // 히든 보너스 (같은 묶음 과목만 교체, 응답에는 넣지 않음)
-    var hsheet = getHiddenSheet_();
-    var hrows = readHiddenRows_(hsheet).filter(function (r) {
-      return !(dateStr_(r[0]) === date && r[1] === student && batchSubjects[String(r[3])]);
-    });
-    items.forEach(function (it) {
-      var level = LEVEL_WEIGHT_[it.level] ? it.level : "L1";
-      var result = ["O", "△", "★"].indexOf(it.result) >= 0 ? it.result : "△";
-      var subj = String(it.subject || subject).slice(0, 10);
-      var score = result === "O" ? LEVEL_WEIGHT_[level] : 0;
-      hrows.push([date, student, String(it.no || "").slice(0, 24), subj, level, result, score, 0, now]);
-    });
-    allocateHidden_(hrows);
-    writeHiddenRows_(hsheet, hrows);
+    // 히든 보너스 (같은 묶음 과목만 교체, 응답에는 넣지 않음). HIDDEN_START_DATE 이전 날짜는 적립하지 않습니다.
+    if (date >= HIDDEN_START_DATE) {
+      var hsheet = getHiddenSheet_();
+      var hrows = readHiddenRows_(hsheet).filter(function (r) {
+        return !(dateStr_(r[0]) === date && r[1] === student && batchSubjects[String(r[3])]);
+      });
+      items.forEach(function (it) {
+        var level = LEVEL_WEIGHT_[it.level] ? it.level : "L1";
+        var result = ["O", "△", "★"].indexOf(it.result) >= 0 ? it.result : "△";
+        var subj = String(it.subject || subject).slice(0, 10);
+        var score = result === "O" ? LEVEL_WEIGHT_[level] : 0;
+        hrows.push([date, student, String(it.no || "").slice(0, 24), subj, level, result, score, 0, now]);
+      });
+      allocateHidden_(hrows);
+      writeHiddenRows_(hsheet, hrows);
+    }
 
     var batchEarned = 0, batchAssigned = 0, dayEarned = 0, dayAssigned = 0;
     rows.forEach(function (r, i) {
