@@ -13,7 +13,7 @@
 var MATERIAL_ROOT_ID = "18ekKD5PmZkqzj_WNKsGiGu-Jxepn9kWx";
 
 function materialTargets_(name) {
-  var m = name.match(/학생([123])용/);
+  var m = name.match(/학생([123])/);
   if (m) return ["s" + m[1]];
   if (name.indexOf("서경초5") >= 0) return ["s3"];
   if (name.indexOf("반월중1") >= 0) return ["s1", "s2"];
