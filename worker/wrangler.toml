@@ -13,7 +13,7 @@ MINUTE_LIMIT = "4"
 # KV 네임스페이스는 wrangler kv namespace create USAGE 로 만든 뒤 id를 넣습니다.
 [[kv_namespaces]]
 binding = "USAGE"
-id = "REPLACE_WITH_KV_NAMESPACE_ID"
+id = "b1dfb41abf854971b1f1b12b3e785f30"
 
 # GEMINI_API_KEY 는 파일에 넣지 않습니다. 아래 명령으로 입력합니다.
 #   npx wrangler secret put GEMINI_API_KEY

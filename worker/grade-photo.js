@@ -150,7 +150,10 @@ export default {
 
     const { student, subject, image, mime } = body || {};
     if (!STUDENTS[student]) return json({ ok: false, code: "bad_request", message: "학생 정보가 없습니다." }, 400, cors);
-    if (typeof image !== "string" || image.length < 100 || image.length > MAX_BASE64_CHARS) {
+    if (typeof image !== "string" || image.length < 100) {
+      return json({ ok: false, code: "bad_request", message: "사진 데이터가 없습니다. 다시 찍어 주세요." }, 400, cors);
+    }
+    if (image.length > MAX_BASE64_CHARS) {
       return json({ ok: false, code: "too_large", message: "사진 용량이 1.5MB를 넘었습니다." }, 413, cors);
     }
     if (mime && mime !== "image/jpeg") return json({ ok: false, code: "bad_request", message: "JPEG 사진만 가능합니다." }, 400, cors);
