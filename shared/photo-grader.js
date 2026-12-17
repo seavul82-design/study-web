@@ -91,6 +91,9 @@
   function regradeUrl() {
     return CFG.gradeUrl ? CFG.gradeUrl.replace("/api/grade-photo", "/api/regrade") : "";
   }
+  function similarUrl() {
+    return CFG.gradeUrl ? CFG.gradeUrl.replace("/api/grade-photo", "/api/similar") : "";
+  }
 
   function mount(opts) {
     var box = opts.container;
@@ -314,6 +317,22 @@
         }
         var conf = it.confidence === "낮음" ? '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-900">읽기 어려움</span>' : "";
         var errLine = it.error ? '<p class="text-[11px] text-rose-700 mt-1">' + esc(it.error) + '</p>' : "";
+        var simBlock = "";
+        if (it.result !== "O" && it.problem) {
+          if (it.similar) {
+            simBlock = '<div class="mt-2 p-2 rounded-lg bg-indigo-50 border border-indigo-100">' +
+              '<p class="text-[10px] font-bold text-indigo-800">비슷한 연습 문제</p>' +
+              '<p class="text-xs text-slate-800 mt-1 break-words">' + esc(it.similar.question) + '</p>' +
+              '<details class="mt-1.5"><summary class="text-[11px] font-bold text-indigo-700 cursor-pointer">정답·풀이 보기</summary>' +
+                '<p class="text-[11px] text-slate-800 mt-1">정답: <strong>' + esc(it.similar.answer) + '</strong></p>' +
+                '<p class="text-[11px] text-slate-600 mt-0.5 break-words">' + esc(it.similar.explanation) + '</p>' +
+              '</details>' +
+            '</div>';
+          } else {
+            simBlock = '<button type="button" data-act="similar" data-idx="' + idx + '" ' + (it.similarBusy ? "disabled" : "") + ' class="mt-2 w-full text-xs font-bold text-indigo-800 bg-indigo-50 border border-indigo-200 rounded-lg py-1.5 disabled:opacity-40 active:scale-95">' + (it.similarBusy ? "연습 문제 만드는 중…" : "🔁 비슷한 문제 풀어 보기") + '</button>' +
+              (it.similarError ? '<p class="text-[11px] text-rose-700 mt-1">' + esc(it.similarError) + '</p>' : "");
+          }
+        }
 
         return '<div class="p-2.5 rounded-lg border ' + (it.status === "pending" ? "border-rose-200 bg-rose-50/40" : "border-slate-200 bg-white") + '">' +
           '<div class="flex items-center gap-1.5 flex-wrap">' +
@@ -324,7 +343,7 @@
           '<p class="text-[11px] text-slate-700 mt-1">읽은 답: <strong>' + esc(it.studentAnswer) + '</strong></p>' +
           '<p class="text-[11px] text-slate-600 mt-0.5 break-words">' + esc(it.explanation) + '</p>' +
           '<p class="text-[10px] font-semibold mt-1 ' + statusCls + '">' + statusText + '</p>' +
-          actions + errLine +
+          actions + simBlock + errLine +
         '</div>';
       }).join("");
 
@@ -371,6 +390,9 @@
       } else if (act === "cancel") {
         it.editing = false;
         it.error = "";
+      } else if (act === "similar") {
+        fetchSimilar(it);
+        return;
       } else if (act === "regrade") {
         var input = resultEl.querySelector('input[data-idx="' + idx + '"]');
         var newAnswer = input ? input.value.trim() : "";
@@ -380,6 +402,25 @@
         return;
       }
       drawResult();
+    }
+
+    function fetchSimilar(it) {
+      it.similarBusy = true; it.similarError = ""; drawResult();
+      postJson(similarUrl(), {
+        student: opts.student,
+        subject: it.subject || "",
+        conceptCode: it.conceptCode || "",
+        level: it.level || "",
+        problem: it.problem
+      }, 30000).then(function (j) {
+        it.similarBusy = false;
+        if (!j || !j.ok || !j.result) {
+          it.similarError = (j && j.message) || "연습 문제를 만들지 못했습니다. 다시 눌러 주세요.";
+        } else {
+          it.similar = j.result;
+        }
+        drawResult();
+      });
     }
 
     function regradeItem(it, newAnswer) {

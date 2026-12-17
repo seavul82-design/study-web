@@ -344,6 +344,80 @@ async function handleRegrade(request, env, cors) {
   }
 }
 
+const SIMILAR_SCHEMA = {
+  type: "OBJECT",
+  properties: {
+    question: { type: "STRING" },
+    answer: { type: "STRING" },
+    explanation: { type: "STRING" }
+  },
+  required: ["question", "answer", "explanation"]
+};
+
+// 틀린 문항과 같은 개념·같은 난이도의 연습 문제 1개 (정답·풀이 포함)
+async function handleSimilar(request, env, cors) {
+  let body;
+  try {
+    body = JSON.parse(await request.text());
+  } catch (e) {
+    return json({ ok: false, code: "bad_request" }, 400, cors);
+  }
+  const { student, subject, conceptCode, level } = body || {};
+  const problem = String(body && body.problem || "").trim().slice(0, 300);
+  if (!STUDENTS[student]) return json({ ok: false, code: "bad_request", message: "학생 정보가 없습니다." }, 400, cors);
+  if (!problem) return json({ ok: false, code: "bad_request", message: "문제 내용이 필요합니다." }, 400, cors);
+
+  const minute = await bumpCounter(env, `s:${student}:${Math.floor(Date.now() / 60000)}`, parseInt(env.MINUTE_LIMIT || "4", 10), 120);
+  if (!minute.ok) return json({ ok: false, code: "limit_minute", message: "1분 뒤에 다시 눌러 주세요." }, 429, cors);
+  const day = await bumpCounter(env, `sim:${kstDay()}`, parseInt(env.SIMILAR_DAILY_LIMIT || "120", 10), 90000);
+  if (!day.ok) return json({ ok: false, code: "limit_daily", message: "오늘 연습 문제 횟수를 모두 썼습니다." }, 429, cors);
+
+  const system = [
+    "당신은 한국 학생을 가르치는 선생님입니다.",
+    `대상 학생: ${STUDENT_LEVEL[student]}.`,
+    "아래 틀린 문제와 같은 개념을 묻되, 숫자나 보기를 바꾼 비슷한 문제 1개를 만드세요.",
+    "난이도(L1·L2·L3)는 원래 문제와 같은 단계로 맞추세요. 원래 문제를 그대로 베끼지 마세요.",
+    "question 에는 문제만, answer 에는 정답만, explanation 에는 쉬운 말로 짧은 풀이를 쓰세요.",
+    "반드시 지정된 JSON 형식으로만 답하세요."
+  ].join("\n");
+  const text = [
+    SUBJECTS.includes(subject) ? `과목: ${subject}` : "",
+    conceptCode ? `관련 개념 코드(참고): ${String(conceptCode).slice(0, 16)}` : "",
+    ["L1", "L2", "L3"].includes(level) ? `난이도: ${level}` : "",
+    `원래 문제: ${problem}`
+  ].filter(Boolean).join("\n");
+
+  const payload = {
+    systemInstruction: { parts: [{ text: system }] },
+    contents: [{ role: "user", parts: [{ text }] }],
+    generationConfig: { responseMimeType: "application/json", responseSchema: SIMILAR_SCHEMA, temperature: 0.6 }
+  };
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  try {
+    const raw = await callGemini(env, payload, controller.signal);
+    const question = String(raw && raw.question || "").trim().slice(0, 400);
+    if (!question) return json({ ok: false, code: "parse", message: "연습 문제를 만들지 못했습니다. 다시 눌러 주세요." }, 502, cors);
+    const result = {
+      question,
+      answer: String(raw.answer || "").slice(0, 200),
+      explanation: String(raw.explanation || "").slice(0, 400)
+    };
+    return json({ ok: true, result }, 200, cors);
+  } catch (e) {
+    const timedOut = e && e.name === "AbortError";
+    console.log("similar-error:", e && e.message);
+    return json({
+      ok: false,
+      code: timedOut ? "timeout" : "upstream",
+      message: timedOut ? "시간이 너무 오래 걸렸습니다. 다시 눌러 주세요." : "연습 문제 서버에 문제가 있습니다. 잠시 후 다시 눌러 주세요."
+    }, 502, cors);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export default {
   async fetch(request, env) {
     const origin = request.headers.get("Origin");
@@ -351,7 +425,7 @@ export default {
     const path = new URL(request.url).pathname;
 
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
-    if (path !== "/api/grade-photo" && path !== "/api/ask-tutor" && path !== "/api/regrade") return json({ ok: false, code: "not_found" }, 404, cors);
+    if (path !== "/api/grade-photo" && path !== "/api/ask-tutor" && path !== "/api/regrade" && path !== "/api/similar") return json({ ok: false, code: "not_found" }, 404, cors);
     if (request.method !== "POST") return json({ ok: false, code: "method" }, 405, cors);
 
     // 허용 도메인만 사용 가능
@@ -359,6 +433,7 @@ export default {
 
     if (path === "/api/ask-tutor") return handleAsk(request, env, cors);
     if (path === "/api/regrade") return handleRegrade(request, env, cors);
+    if (path === "/api/similar") return handleSimilar(request, env, cors);
 
     let body;
     try {
