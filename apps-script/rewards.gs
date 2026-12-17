@@ -69,6 +69,59 @@ function dateStr_(v) {
   return String(v);
 }
 
+// 히든 보너스: 학생 화면에는 나오지 않고 부모 앱·시트에만 있습니다.
+// 맞은(O) 문항 배점 × 100원, 날짜·학생별 하루 2,000원 한도.
+var HIDDEN_SHEET = "hidden_bonus";
+var HIDDEN_HEADER = ["날짜", "학생", "문항번호", "과목", "난이도", "판정", "점수", "히든금액", "기록시각"];
+var HIDDEN_UNIT = 100;
+var HIDDEN_DAY_CAP = 2000;
+
+function getHiddenSheet_() {
+  var ss = SpreadsheetApp.openById(SHEET_ID);
+  var sheet = ss.getSheetByName(HIDDEN_SHEET);
+  if (!sheet) {
+    sheet = ss.insertSheet(HIDDEN_SHEET);
+    sheet.getRange(1, 1, 1, HIDDEN_HEADER.length).setValues([HIDDEN_HEADER]);
+    sheet.setFrozenRows(1);
+  }
+  return sheet;
+}
+
+function readHiddenRows_(sheet) {
+  var last = sheet.getLastRow();
+  if (last < 2) return [];
+  return sheet.getRange(2, 1, last - 1, HIDDEN_HEADER.length).getValues();
+}
+
+function writeHiddenRows_(sheet, rows) {
+  if (sheet.getLastRow() > 1) sheet.getRange(2, 1, sheet.getLastRow() - 1, HIDDEN_HEADER.length).clearContent();
+  if (rows.length) sheet.getRange(2, 1, rows.length, HIDDEN_HEADER.length).setValues(rows);
+}
+
+// 날짜·학생별 히든 금액을 나눕니다. 한도(2,000원)를 넘으면 비율대로 줄이고, 끝전은 마지막 O 문항에 넣습니다.
+function allocateHidden_(rows) {
+  var days = {};
+  rows.forEach(function (r, i) {
+    r[7] = 0;
+    if (r[5] !== "O") return;
+    var key = dateStr_(r[0]) + "|" + r[1];
+    (days[key] = days[key] || []).push(i);
+  });
+  Object.keys(days).forEach(function (key) {
+    var idx = days[key];
+    var raw = idx.reduce(function (s, i) { return s + (LEVEL_WEIGHT_[rows[i][4]] || 1) * HIDDEN_UNIT; }, 0);
+    var total = Math.min(raw, HIDDEN_DAY_CAP);
+    var ratio = raw > HIDDEN_DAY_CAP ? HIDDEN_DAY_CAP / raw : 1;
+    var sum = 0;
+    idx.forEach(function (i) {
+      var amt = Math.floor((LEVEL_WEIGHT_[rows[i][4]] || 1) * HIDDEN_UNIT * ratio / 10) * 10;
+      rows[i][7] = amt;
+      sum += amt;
+    });
+    rows[idx[idx.length - 1]][7] += total - sum;
+  });
+}
+
 // 같은 날짜·학생의 문항 배정액을 전부 다시 계산합니다.
 
 function rewardGrade_(body) {
@@ -101,6 +154,21 @@ function rewardGrade_(body) {
     if (sheet.getLastRow() > 1) sheet.getRange(2, 1, sheet.getLastRow() - 1, REWARD_HEADER.length).clearContent();
     if (rows.length) sheet.getRange(2, 1, rows.length, REWARD_HEADER.length).setValues(rows);
 
+    // 히든 보너스 (같은 묶음 과목만 교체, 응답에는 넣지 않음)
+    var hsheet = getHiddenSheet_();
+    var hrows = readHiddenRows_(hsheet).filter(function (r) {
+      return !(dateStr_(r[0]) === date && r[1] === student && batchSubjects[String(r[3])]);
+    });
+    items.forEach(function (it) {
+      var level = LEVEL_WEIGHT_[it.level] ? it.level : "L1";
+      var result = ["O", "△", "★"].indexOf(it.result) >= 0 ? it.result : "△";
+      var subj = String(it.subject || subject).slice(0, 10);
+      var score = result === "O" ? LEVEL_WEIGHT_[level] : 0;
+      hrows.push([date, student, String(it.no || "").slice(0, 24), subj, level, result, score, 0, now]);
+    });
+    allocateHidden_(hrows);
+    writeHiddenRows_(hsheet, hrows);
+
     var batchEarned = 0, batchAssigned = 0, dayEarned = 0, dayAssigned = 0;
     rows.forEach(function (r, i) {
       if (dateStr_(r[0]) !== date || r[1] !== student) return;
@@ -131,7 +199,16 @@ function rewardReport_() {
     weeks[key].assigned += Number(r[5]) || 0;
     if (r[6] === "O") weeks[key].earned += Number(r[5]) || 0;
   });
+  // 히든 보너스: 날짜·학생별 점수와 금액 (부모 앱 전용)
+  var hiddenMap = {};
+  readHiddenRows_(getHiddenSheet_()).forEach(function (r) {
+    var key = dateStr_(r[0]) + "|" + r[1];
+    if (!hiddenMap[key]) hiddenMap[key] = { date: dateStr_(r[0]), student: r[1], points: 0, amount: 0 };
+    hiddenMap[key].points += Number(r[6]) || 0;
+    hiddenMap[key].amount += Number(r[7]) || 0;
+  });
   return {
+    hidden: Object.keys(hiddenMap).map(function (k) { return hiddenMap[k]; }),
     rows: rows.map(function (r) {
       return { date: dateStr_(r[0]), student: r[1], no: r[2], subject: r[3], level: r[4], amount: Number(r[5]) || 0, result: r[6] };
     }),

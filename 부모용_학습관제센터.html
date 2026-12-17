@@ -607,6 +607,12 @@
       const won = n => Math.round(Number(n) || 0).toLocaleString("ko-KR") + "원";
       const weekOf = (s) => (j.weeks || []).find(w => w.student === s && w.weekStart === monday) || { assigned: 0, earned: 0 };
 
+      // 히든 보너스(부모 전용): 이번 주 날짜 범위 안의 금액 합계
+      const weekEnd = new Date(new Date(monday + "T00:00:00Z").getTime() + 6 * 86400000).toISOString().slice(0, 10);
+      const hiddenWeek = key => (j.hidden || [])
+        .filter(h => h.student === key && h.date >= monday && h.date <= weekEnd)
+        .reduce((s, h) => s + (Number(h.amount) || 0), 0);
+
       const cards = Object.keys(STUDENT_META).map(key => {
         const w = weekOf(key);
         const meta = STUDENT_META[key];
@@ -614,6 +620,7 @@
           <p class="text-[11px] font-bold text-slate-600">${escapeHtml(meta.label)}</p>
           <p class="text-lg font-extrabold text-amber-800">${won(w.earned).replace("원", "")} / 15,000원</p>
           <p class="text-[11px] text-slate-500">이번 주 배정 ${won(w.assigned)}</p>
+          <p class="text-[11px] font-semibold text-violet-700 mt-1">🔒 히든 보너스 (부모 전용) 이번 주 ${won(hiddenWeek(key))}</p>
         </div>`;
       }).join("");
 
