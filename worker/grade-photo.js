@@ -130,17 +130,127 @@ async function callGemini(env, body, signal) {
   return JSON.parse(text);
 }
 
+const STUDENT_LEVEL = {
+  s1: "화성 반월중 1학년 (예비 중2) 눈높이",
+  s2: "화성 반월중 1학년 (예비 중2) 눈높이",
+  s3: "화성 서경초 5학년 (예비 초6) 눈높이"
+};
+
+const ASK_RESPONSE_SCHEMA = {
+  type: "OBJECT",
+  properties: {
+    answer: { type: "STRING" },
+    conceptCode: { type: "STRING" },
+    checkQuestion: { type: "STRING" },
+    needsVideo: { type: "BOOLEAN" },
+    videoTopic: { type: "STRING" }
+  },
+  required: ["answer", "conceptCode", "checkQuestion", "needsVideo", "videoTopic"]
+};
+
+function askSystemPrompt(student) {
+  const isElementary = student === "s3";
+  return [
+    "당신은 한국 학생의 질문에 답하는 친절한 과외 선생님입니다.",
+    `대상 학생: ${STUDENT_LEVEL[student]}.`,
+    isElementary
+      ? "아주 쉬운 말과 생활 속 예시를 쓰고, 한 문장은 짧게 쓰세요."
+      : "쉬운 말로 단계별로 풀이하되, 정답을 바로 던지기보다 이해 과정을 보여 주세요.",
+    "answer 구성: 핵심 → 쉬운 단계별 풀이 → 한 줄 요약 순서.",
+    "checkQuestion: 이해했는지 확인하는 아주 짧은 문제 1개(정답은 쓰지 마세요).",
+    "conceptCode: 관련 개념을 [과목약자-번호] 형식으로 쓰세요. 예: [수-2], [영-1]. 확실하지 않으면 [기타-0].",
+    "사진이 있으면 사진 속 문제를 읽어 답하고, 읽기 어려우면 그 사실을 answer에 밝히세요.",
+    "반드시 지정된 JSON 형식으로만 답하세요."
+  ].join("\n");
+}
+
+function validateAnswer(r) {
+  if (!r || typeof r !== "object") return null;
+  const answer = String(r.answer || "").slice(0, 1500);
+  if (!answer) return null;
+  return {
+    answer,
+    conceptCode: String(r.conceptCode || "[기타-0]").slice(0, 16),
+    checkQuestion: String(r.checkQuestion || "").slice(0, 300),
+    needsVideo: !!r.needsVideo,
+    videoTopic: String(r.videoTopic || "").slice(0, 40)
+  };
+}
+
+async function handleAsk(request, env, cors) {
+  let body;
+  try {
+    const text = await request.text();
+    if (text.length > MAX_BASE64_CHARS + 4000) return json({ ok: false, code: "too_large", message: "사진이 너무 큽니다. 다시 찍어 주세요." }, 413, cors);
+    body = JSON.parse(text);
+  } catch (e) {
+    return json({ ok: false, code: "bad_request" }, 400, cors);
+  }
+
+  const { student, subject, conceptCode, image, mimeType } = body || {};
+  const question = typeof body?.text === "string" ? body.text.trim() : "";
+  if (!STUDENTS[student]) return json({ ok: false, code: "bad_request", message: "학생 정보가 없습니다." }, 400, cors);
+  const hasImage = typeof image === "string" && image.length >= 100;
+  if (!question && !hasImage) return json({ ok: false, code: "bad_request", message: "질문 내용이나 사진을 넣어 주세요." }, 400, cors);
+  if (question.length > 1000) return json({ ok: false, code: "bad_request", message: "질문은 1000자 이내로 적어 주세요." }, 400, cors);
+  if (hasImage && image.length > MAX_BASE64_CHARS) return json({ ok: false, code: "too_large", message: "사진 용량이 1.5MB를 넘었습니다." }, 413, cors);
+  if (hasImage && mimeType && mimeType !== "image/jpeg") return json({ ok: false, code: "bad_request", message: "JPEG 사진만 가능합니다." }, 400, cors);
+
+  // 요청 제한: 학생별 분당, 질문 기능 전체 일일 (채점 횟수와 따로 셉니다)
+  const minute = await bumpCounter(env, `a:${student}:${Math.floor(Date.now() / 60000)}`, parseInt(env.MINUTE_LIMIT || "4", 10), 120);
+  if (!minute.ok) return json({ ok: false, code: "limit_minute", message: "1분 뒤에 다시 질문해 주세요." }, 429, cors);
+  const day = await bumpCounter(env, `at:${kstDay()}`, parseInt(env.ASK_DAILY_LIMIT || "60", 10), 90000);
+  if (!day.ok) return json({ ok: false, code: "limit_daily", message: "오늘 질문 횟수를 모두 썼습니다. 내일 다시 이용해 주세요." }, 429, cors);
+
+  const parts = [{
+    text: [
+      SUBJECTS.includes(subject) ? `과목: ${subject}` : "과목: 질문에서 판단",
+      conceptCode ? `관련 개념 코드(참고): ${String(conceptCode).slice(0, 16)}` : "",
+      question ? `학생 질문: ${question}` : "학생 질문: (텍스트 없이 사진만 보냈습니다. 사진의 문제를 풀이해 주세요.)"
+    ].filter(Boolean).join("\n")
+  }];
+  if (hasImage) parts.push({ inlineData: { mimeType: "image/jpeg", data: image } });
+
+  const payload = {
+    systemInstruction: { parts: [{ text: askSystemPrompt(student) }] },
+    contents: [{ role: "user", parts }],
+    generationConfig: { responseMimeType: "application/json", responseSchema: ASK_RESPONSE_SCHEMA, temperature: 0.3 }
+  };
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  try {
+    const raw = await callGemini(env, payload, controller.signal);
+    const result = validateAnswer(raw);
+    if (!result) return json({ ok: false, code: "parse", message: "답변을 읽지 못했습니다. 다시 질문해 주세요." }, 502, cors);
+    return json({ ok: true, result }, 200, cors);
+  } catch (e) {
+    const timedOut = e && e.name === "AbortError";
+    console.log("ask-error:", e && e.message);
+    return json({
+      ok: false,
+      code: timedOut ? "timeout" : "upstream",
+      message: timedOut ? "답변 시간이 너무 오래 걸렸습니다. 다시 질문해 주세요." : "AI 답변 서버에 문제가 있습니다. 제미나이 앱에 질문을 복사해 사용해 주세요."
+    }, 502, cors);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export default {
   async fetch(request, env) {
     const origin = request.headers.get("Origin");
     const cors = corsHeaders(origin, env);
+    const path = new URL(request.url).pathname;
 
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
-    if (new URL(request.url).pathname !== "/api/grade-photo") return json({ ok: false, code: "not_found" }, 404, cors);
+    if (path !== "/api/grade-photo" && path !== "/api/ask-tutor") return json({ ok: false, code: "not_found" }, 404, cors);
     if (request.method !== "POST") return json({ ok: false, code: "method" }, 405, cors);
 
     // 허용 도메인만 사용 가능
     if (!origin || !cors["Access-Control-Allow-Origin"]) return json({ ok: false, code: "origin" }, 403, cors);
+
+    if (path === "/api/ask-tutor") return handleAsk(request, env, cors);
 
     let body;
     try {

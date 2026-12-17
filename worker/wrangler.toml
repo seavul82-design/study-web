@@ -9,6 +9,7 @@ ALLOWED_ORIGINS = "https://seavul82-design.github.io"
 GEMINI_MODEL = "gemini-3.5-flash-lite"
 DAILY_LIMIT = "60"
 MINUTE_LIMIT = "4"
+ASK_DAILY_LIMIT = "60"
 
 # KV 네임스페이스는 wrangler kv namespace create USAGE 로 만든 뒤 id를 넣습니다.
 [[kv_namespaces]]

@@ -43,6 +43,7 @@
   </script>
   <script src="shared/study-core.js"></script>
   <script src="shared/photo-grader.js"></script>
+  <script src="shared/ask-tutor.js"></script>
 </head>
 <body class="min-h-screen antialiased">
   <div id="app" class="max-w-lg mx-auto min-h-screen bg-slate-50 shadow-sm flex flex-col">
@@ -179,6 +180,8 @@
 
       <!-- TAB 3: AI 질문 도우미 -->
       <section id="tab-tutor" class="hidden space-y-3.5">
+        <!-- 모르는 거 질문하기 (shared/ask-tutor.js) -->
+        <div id="ask-tutor-slot"></div>
         <div class="bg-white rounded-xl border border-slate-200 p-3.5 space-y-3">
           <div>
             <h2 class="text-sm font-bold text-slate-800">제미나이(Gemini) 질문 문장 만들기</h2>
@@ -1339,6 +1342,35 @@
       });
     }
 
+    // 모르는 거 질문하기: 질문 1건을 오답·복습 노트에 저장
+    function saveQuestionNote(data) {
+      state.errors[state.student].unshift({
+        id: "err_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
+        code: data.conceptCode || "[기타-0]",
+        type: "tri",
+        memo: ("❓ " + data.question + " · " + String(data.answer || "").slice(0, 60)).slice(0, 120),
+        resolved: false,
+        source: "question"
+      });
+      saveState();
+      renderChecklist();
+      renderShare();
+      showToast("질문 내용을 오답·복습 노트에 저장했습니다.");
+    }
+    if (window.AskTutor) {
+      AskTutor.mount({
+        container: document.getElementById("ask-tutor-slot"),
+        student: state.student,
+        storageKey: window.STUDY_APP.storageKey,
+        onSaveNote: saveQuestionNote,
+        onFallback: (q) => {
+          document.getElementById("tutor-question").value = q;
+          renderTutor();
+          copyText(buildTutorPrompt(), "질문 문장이 복사되었습니다! 제미나이 앱에 붙여 넣으세요.");
+        }
+      });
+    }
+
     // 부모용 동기화/복사 데이터 (형식: study_sync_v1, 기존 필드 유지)
     function buildSyncPayload() {
       const tasks = getRoutines()[state.routine];
@@ -1356,6 +1388,7 @@
         completionPct: pct,
         timeline: state.timelines[state.student] || [],
         errors: (state.errors[state.student] || []).map(e => ({ code: e.code, type: e.type, memo: e.memo, resolved: !!e.resolved, source: e.source || "manual" })),
+        questions: window.AskTutor ? AskTutor.recentForSync(window.STUDY_APP.storageKey, state.student) : [],
         note: (state.notes[state.student] || "").trim()
       };
     }

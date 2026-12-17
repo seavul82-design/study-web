@@ -227,5 +227,5 @@
     }
   }
 
-  window.PhotoGrader = { mount: mount };
+  window.PhotoGrader = { mount: mount, compress: compress, blobToBase64: blobToBase64 };
 })();
