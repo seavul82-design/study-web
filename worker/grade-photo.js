@@ -39,7 +39,7 @@ const RESPONSE_SCHEMA = {
           level: { type: "STRING", enum: ["L1", "L2", "L3"] },
           subject: { type: "STRING", enum: SUBJECTS }
         },
-        required: ["no", "problem", "studentAnswer", "confidence", "result", "conceptCode", "explanation", "level"]
+        required: ["no", "problem", "studentAnswer", "confidence", "result", "conceptCode", "explanation", "level", "subject"]
       }
     },
     needsVideo: { type: "BOOLEAN" },
