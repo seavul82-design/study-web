@@ -1,9 +1,11 @@
 /*
  * photo-grader.js : 사진 찍어 자동 채점 카드 (학생 1·2·3 공통)
  * - 사진은 브라우저에서 줄이고 압축한 뒤 /api/grade-photo 로 보냅니다. 원본 사진은 저장하지 않습니다.
- * - 채점 결과는 앱이 넘겨준 onSave() 로만 저장됩니다 (오답 기록장 · 타임라인).
+ * - 결과 확인: 문항마다 "읽은 답"을 보여 주고, 학생이 ✅ 맞아요 / ✏️ 답이 달라요 로 확인합니다.
+ *   답을 고치면 /api/regrade 로 그 문항만 다시 판정합니다.
+ * - 저장: 학생이 확인한 문항만 onSave() 로 넘깁니다. 확인하지 않은 △·★는 저장하지 않습니다.
  * - 설정(config.js 의 gradeUrl)이 없거나 오류가 나면 수동 기록 · 제미나이 질문 복사로 안내합니다.
- * - API 키는 이 파일에 없습니다. 키는 서버리스 함수(worker/)의 환경변수에만 있습니다.
+ * - API 키는 이 파일에 없습니다. 키는 Worker 환경변수에만 있습니다.
  */
 (function () {
   "use strict";
@@ -60,27 +62,41 @@
     });
   }
 
-  function requestGrade(student, subject, image) {
+  function postJson(url, body, ms) {
     var ctl = new AbortController();
-    var timer = setTimeout(function () { ctl.abort(); }, 30000);
-    return fetch(CFG.gradeUrl, {
+    var timer = setTimeout(function () { ctl.abort(); }, ms);
+    return fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ student: student, subject: subject === "자동 감지" ? "" : subject, image: image, mime: "image/jpeg" }),
+      body: JSON.stringify(body),
       signal: ctl.signal
     }).then(function (res) {
       return res.json().catch(function () { return { ok: false, code: "bad_response" }; });
     }).catch(function (err) {
       return { ok: false, code: err && err.name === "AbortError" ? "timeout" : "network",
-        message: "인터넷 연결이나 서버 문제로 채점하지 못했습니다." };
+        message: "인터넷 연결이나 서버 문제로 처리하지 못했습니다." };
     }).then(function (j) { clearTimeout(timer); return j; });
+  }
+
+  function requestGrade(student, subject, image) {
+    return postJson(CFG.gradeUrl, {
+      student: student, subject: subject === "자동 감지" ? "" : subject, image: image, mime: "image/jpeg"
+    }, 30000).then(function (j) {
+      if (!j || !j.ok) return j;
+      return j;
+    });
+  }
+
+  // 학생이 고친 답 하나만 다시 판정 (사진 없이 문제 내용 + 학생 답)
+  function regradeUrl() {
+    return CFG.gradeUrl ? CFG.gradeUrl.replace("/api/grade-photo", "/api/regrade") : "";
   }
 
   function mount(opts) {
     var box = opts.container;
     if (!box) return;
     var enabled = !!CFG.gradeUrl;
-    var state = { blob: null, previewUrl: null, busy: false, result: null };
+    var state = { blob: null, previewUrl: null, busy: false, result: null, subject: "", saved: false };
 
     box.innerHTML =
       '<div class="bg-white rounded-xl border border-slate-200 p-3.5 space-y-3" id="pg-card">' +
@@ -137,6 +153,7 @@
     function onPicked(file) {
       if (!file) return;
       state.result = null;
+      state.saved = false;
       resultEl.innerHTML = "";
       setStatus("사진을 줄이는 중…");
       compress(file).then(function (blob) {
@@ -179,8 +196,9 @@
       goBtn.textContent = "채점 중… (10~20초)";
       setStatus("서버에서 채점하고 있습니다. 잠시만 기다려 주세요.");
       resultEl.innerHTML = "";
+      state.subject = box.querySelector("#pg-subject").value;
       blobToBase64(state.blob).then(function (b64) {
-        return requestGrade(opts.student, box.querySelector("#pg-subject").value, b64);
+        return requestGrade(opts.student, state.subject, b64);
       }).then(function (j) {
         state.busy = false;
         goBtn.disabled = false;
@@ -193,52 +211,191 @@
       });
     });
 
+    /* ---------- 결과 확인 ---------- */
+
+    // 항목 상태
+    //  auto      : 맞음(O)이고 확신도가 높음/보통 → 확인 없이 맞은 것으로 처리
+    //  pending   : 확인 필요 (아직 저장 안 됨)
+    //  confirmed : 학생이 "맞아요" 로 확인 (AI 판정 그대로 저장)
+    //  corrected : 학생이 답을 고쳐 다시 판정 (새 판정으로 저장)
+    function initItems(r) {
+      return r.items.map(function (it) {
+        var auto = it.result === "O" && it.confidence !== "낮음";
+        return {
+          no: it.no, problem: it.problem || "", conceptCode: it.conceptCode,
+          studentAnswer: it.studentAnswer || "판독불가", confidence: it.confidence || "보통",
+          result: it.result, explanation: it.explanation,
+          correctAnswer: "", corrected: false,
+          status: auto ? "auto" : "pending", editing: false, busy: false, error: ""
+        };
+      });
+    }
+
     function renderResult(r) {
-      state.result = r;
-      setStatus("채점 완료", "ok");
-      var rows = r.items.map(function (it, idx) {
-        var cls = it.result === "O" ? "bg-emerald-100 text-emerald-800" : it.result === "★" ? "bg-amber-100 text-amber-900" : "bg-sky-100 text-sky-900";
-        var pick = it.result !== "O";
-        return '<label class="flex items-start gap-2 p-2.5 rounded-lg border border-slate-200 bg-white">' +
-          (pick ? '<input type="checkbox" class="pg-pick mt-1 w-4 h-4" data-idx="' + idx + '" checked />' : '<span class="w-4"></span>') +
-          '<div class="min-w-0 flex-1">' +
-            '<div class="flex items-center gap-1.5"><span class="text-xs font-extrabold px-1.5 py-0.5 rounded ' + cls + '">' + esc(it.result) + '</span>' +
+      state.result = { subject: r.subject, summary: r.summary, needsVideo: r.needsVideo, videoTopic: r.videoTopic, items: initItems(r) };
+      state.saved = false;
+      setStatus("채점 완료. 읽은 답을 확인해 주세요.", "ok");
+      drawResult();
+    }
+
+    function badgeCls(res) {
+      return res === "O" ? "bg-emerald-100 text-emerald-800" : res === "★" ? "bg-amber-100 text-amber-900" : "bg-sky-100 text-sky-900";
+    }
+
+    function drawResult() {
+      var R = state.result;
+      if (!R) return;
+      var items = R.items;
+      var correct = items.filter(function (it) { return it.result === "O"; }).length;
+      var pendingCount = items.filter(function (it) { return it.status === "pending" && it.result !== "O"; }).length;
+      var saveCount = items.filter(function (it) { return (it.status === "confirmed" || it.status === "corrected") && it.result !== "O"; }).length;
+
+      var rows = items.map(function (it, idx) {
+        var statusText = {
+          auto: "맞음 (확인 없이 저장 안 함)",
+          pending: "확인 필요 · 저장 안 됨",
+          confirmed: "확인됨 · 저장 대상",
+          corrected: "정정됨 · 저장 대상"
+        }[it.status];
+        var statusCls = it.status === "pending" ? "text-rose-700" : it.status === "corrected" ? "text-violet-700" : "text-slate-500";
+
+        var actions = "";
+        if (it.status === "pending" && !it.editing) {
+          actions =
+            '<div class="flex gap-2 mt-2">' +
+              '<button type="button" data-act="ok" data-idx="' + idx + '" class="flex-1 text-xs font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg py-1.5 active:scale-95">✅ 맞아요</button>' +
+              '<button type="button" data-act="edit" data-idx="' + idx + '" class="flex-1 text-xs font-bold text-slate-800 bg-slate-100 rounded-lg py-1.5 active:scale-95">✏️ 답이 달라요</button>' +
+            '</div>';
+        }
+        if (it.editing) {
+          actions =
+            '<div class="mt-2 space-y-1.5">' +
+              '<input type="text" data-field="answer" data-idx="' + idx + '" value="' + esc(it.studentAnswer) + '" placeholder="학생이 실제로 쓴 답" class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-2" />' +
+              '<div class="flex gap-2">' +
+                '<button type="button" data-act="regrade" data-idx="' + idx + '" ' + (it.busy ? "disabled" : "") + ' class="flex-1 text-xs font-bold text-white bg-blue-700 rounded-lg py-1.5 disabled:opacity-40 active:scale-95">' + (it.busy ? "다시 판정 중…" : "이 답으로 다시 판정") + '</button>' +
+                '<button type="button" data-act="cancel" data-idx="' + idx + '" class="text-xs font-bold text-slate-700 bg-slate-100 rounded-lg px-3 py-1.5 active:scale-95">취소</button>' +
+              '</div>' +
+            '</div>';
+        }
+        var conf = it.confidence === "낮음" ? '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-900">읽기 어려움</span>' : "";
+        var corrAns = it.corrected && it.correctAnswer ? '<p class="text-[11px] text-slate-700 mt-0.5">정답: ' + esc(it.correctAnswer) + '</p>' : "";
+        var errLine = it.error ? '<p class="text-[11px] text-rose-700 mt-1">' + esc(it.error) + '</p>' : "";
+
+        return '<div class="p-2.5 rounded-lg border ' + (it.status === "pending" ? "border-rose-200 bg-rose-50/40" : "border-slate-200 bg-white") + '">' +
+          '<div class="flex items-center gap-1.5 flex-wrap">' +
+            '<span class="text-xs font-extrabold px-1.5 py-0.5 rounded ' + badgeCls(it.result) + '">' + esc(it.result) + '</span>' +
             '<span class="text-xs font-bold text-slate-800">' + esc(it.no) + '번</span>' +
-            '<span class="text-[11px] font-mono text-slate-500">' + esc(it.conceptCode) + '</span></div>' +
-            '<p class="text-[11px] text-slate-600 mt-0.5 break-words">' + esc(it.explanation) + '</p>' +
-          '</div></label>';
+            '<span class="text-[11px] font-mono text-slate-500">' + esc(it.conceptCode) + '</span>' + conf +
+          '</div>' +
+          '<p class="text-[11px] text-slate-700 mt-1">읽은 답: <strong>' + esc(it.studentAnswer) + '</strong></p>' +
+          '<p class="text-[11px] text-slate-600 mt-0.5 break-words">' + esc(it.explanation) + '</p>' +
+          corrAns +
+          '<p class="text-[10px] font-semibold mt-1 ' + statusCls + '">' + statusText + '</p>' +
+          actions + errLine +
+        '</div>';
       }).join("");
-      var wrong = r.items.filter(function (it) { return it.result !== "O"; }).length;
+
+      var saveBlock;
+      if (state.saved) {
+        saveBlock = '<p class="text-[11px] text-emerald-700 font-semibold">저장했습니다. 오답 기록장과 오늘 타임라인에 반영됩니다.</p>';
+      } else {
+        saveBlock =
+          (pendingCount ? '<p class="text-[11px] text-rose-700 font-semibold">확인 필요 ' + pendingCount + '개는 저장되지 않습니다. 확인하거나 답을 고쳐 주세요.</p>' : "") +
+          (saveCount
+            ? '<button type="button" id="pg-save" class="w-full text-xs font-bold text-white bg-slate-800 rounded-lg py-2.5 active:scale-95">확인한 오답 ' + saveCount + '개 저장</button>'
+            : (pendingCount ? "" : '<p class="text-[11px] text-emerald-700 font-semibold">모두 맞혔습니다. 저장할 오답이 없어요.</p>'));
+      }
+
       resultEl.innerHTML =
         '<div class="rounded-lg bg-slate-50 border border-slate-200 p-2.5">' +
-          '<div class="flex items-center justify-between"><span class="text-xs font-bold text-slate-800">' + esc(r.subject) + ' · 맞힌 ' + r.correctCount + ' / 전체 ' + r.totalCount + '</span></div>' +
-          '<p class="text-[11px] text-slate-600 mt-1">' + esc(r.summary) + '</p>' +
-          (r.needsVideo && r.videoTopic ? '<p class="text-[11px] text-indigo-700 mt-1">개념 보충 추천: ' + esc(r.videoTopic) + '</p>' : '') +
+          '<div class="flex items-center justify-between"><span class="text-xs font-bold text-slate-800">' + esc(R.subject) + ' · 맞힌 ' + correct + ' / 전체 ' + items.length + '</span></div>' +
+          '<p class="text-[11px] text-slate-600 mt-1">' + esc(R.summary) + '</p>' +
+          (R.needsVideo && R.videoTopic ? '<p class="text-[11px] text-indigo-700 mt-1">개념 보충 추천: ' + esc(R.videoTopic) + '</p>' : '') +
         '</div>' +
         rows +
-        (wrong ? '<button type="button" id="pg-save" class="w-full text-xs font-bold text-white bg-slate-800 rounded-lg py-2.5 active:scale-95">선택한 △·★ 오답 기록장에 저장</button>' : '<p class="text-[11px] text-emerald-700 font-semibold">모두 맞혔습니다. 저장할 오답이 없어요.</p>') +
-        '<p class="text-[10px] text-slate-400">사진은 저장되지 않고, 채점 결과 글만 저장됩니다.</p>';
+        saveBlock +
+        '<p class="text-[10px] text-slate-400">사진은 저장되지 않고, 확인한 결과 글만 저장됩니다.</p>';
 
+      resultEl.querySelectorAll("[data-act]").forEach(function (btn) {
+        btn.addEventListener("click", function () { onAction(btn.dataset.act, Number(btn.dataset.idx)); });
+      });
       var saveBtn = resultEl.querySelector("#pg-save");
-      if (saveBtn) {
-        saveBtn.addEventListener("click", function () {
-          var picked = [];
-          resultEl.querySelectorAll(".pg-pick").forEach(function (cb) {
-            if (cb.checked) picked.push(r.items[Number(cb.dataset.idx)]);
-          });
-          if (picked.length === 0) { setStatus("저장할 항목을 하나 이상 고르세요.", "err"); return; }
-          saveBtn.disabled = true;
-          saveBtn.textContent = "저장 중…";
-          try {
-            if (opts.onSave) opts.onSave({ subject: r.subject, summary: r.summary, totalCount: r.totalCount, correctCount: r.correctCount, items: picked });
-            saveBtn.textContent = "저장했습니다 ✓";
-            setStatus("오답 기록장과 오늘 타임라인에 저장했습니다.", "ok");
-          } catch (e) {
-            saveBtn.disabled = false;
-            saveBtn.textContent = "선택한 △·★ 오답 기록장에 저장";
-            setStatus("저장하지 못했습니다. 다시 눌러 주세요.", "err");
-          }
+      if (saveBtn) saveBtn.addEventListener("click", saveConfirmed);
+    }
+
+    function onAction(act, idx) {
+      var it = state.result.items[idx];
+      if (act === "ok") {
+        it.status = "confirmed";
+      } else if (act === "edit") {
+        it.editing = true;
+      } else if (act === "cancel") {
+        it.editing = false;
+        it.error = "";
+      } else if (act === "regrade") {
+        var input = resultEl.querySelector('input[data-idx="' + idx + '"]');
+        var newAnswer = input ? input.value.trim() : "";
+        if (!newAnswer) { it.error = "답을 입력해 주세요."; drawResult(); return; }
+        if (!it.problem) { it.error = "문제 내용을 읽지 못해 다시 판정할 수 없습니다. '맞아요'나 직접 기록을 이용해 주세요."; drawResult(); return; }
+        regradeItem(it, newAnswer);
+        return;
+      }
+      drawResult();
+    }
+
+    function regradeItem(it, newAnswer) {
+      it.busy = true; it.error = ""; drawResult();
+      postJson(regradeUrl(), {
+        student: opts.student,
+        subject: state.subject === "자동 감지" ? "" : state.subject,
+        items: [{ no: it.no, problem: it.problem, studentAnswer: newAnswer }]
+      }, 30000).then(function (j) {
+        it.busy = false;
+        if (!j || !j.ok || !j.results || !j.results[0]) {
+          it.error = (j && j.message) || "다시 판정하지 못했습니다. 잠시 후 다시 해 주세요.";
+          drawResult();
+          return;
+        }
+        var res = j.results[0];
+        it.studentAnswer = newAnswer;
+        it.result = res.result;
+        it.explanation = res.explanation;
+        it.correctAnswer = res.correctAnswer;
+        it.corrected = true;
+        it.status = "corrected";
+        it.editing = false;
+        drawResult();
+      });
+    }
+
+    function saveConfirmed() {
+      var R = state.result;
+      if (!R || state.saved) return;
+      var chosen = R.items.filter(function (it) {
+        return (it.status === "confirmed" || it.status === "corrected") && it.result !== "O";
+      });
+      if (!chosen.length) { setStatus("저장할 확인된 오답이 없습니다.", "err"); return; }
+      var correct = R.items.filter(function (it) { return it.result === "O"; }).length;
+      try {
+        if (opts.onSave) opts.onSave({
+          subject: R.subject,
+          summary: R.summary,
+          totalCount: R.items.length,
+          correctCount: correct,
+          items: chosen.map(function (it) {
+            return {
+              no: it.no,
+              result: it.result,
+              conceptCode: it.conceptCode,
+              explanation: (it.corrected ? "(학생 정정) " : "") + it.explanation
+            };
+          })
         });
+        state.saved = true;
+        drawResult();
+        setStatus("오답 기록장과 오늘 타임라인에 저장했습니다.", "ok");
+      } catch (e) {
+        setStatus("저장하지 못했습니다. 다시 눌러 주세요.", "err");
       }
     }
   }
