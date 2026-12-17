@@ -329,7 +329,7 @@
                   <div class="space-y-1 border-l-2 border-blue-200 pl-3 ml-1">
                     ${tl.map(t => `
                       <div class="text-xs flex items-center justify-between gap-2">
-                        <span class="text-slate-800"><strong class="text-blue-700">${escapeHtml(t.subject)}</strong> · ${escapeHtml(t.status || "완료")}</span>
+                        <span class="text-slate-800"><strong class="text-blue-700">${escapeHtml(t.subject)}</strong> · ${escapeHtml(t.status || "완료")}${t.source === "photo" ? ' <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-violet-100 text-violet-800">📸 자동채점</span>' : ""}${t.summary ? ` · <strong class="text-emerald-700">${escapeHtml(t.summary)}</strong>` : ""}</span>
                         <span class="text-[11px] font-mono text-slate-500 shrink-0">${escapeHtml(t.start || "--:--")} ~ ${escapeHtml(t.end || "--:--")}</span>
                       </div>
                     `).join("")}
@@ -340,7 +340,7 @@
                 <div class="flex flex-wrap gap-1.5">
                   ${errs.map(e => `
                     <span class="text-[11px] font-semibold px-2 py-0.5 rounded-md ${e.type === "star" ? "bg-amber-100 text-amber-900" : "bg-sky-100 text-sky-900"}">
-                      ${e.type === "star" ? "★" : "△"} ${escapeHtml(e.code)}${e.memo ? ` · ${escapeHtml(e.memo)}` : ""}
+                      ${e.source === "photo" ? "📸 " : ""}${e.type === "star" ? "★" : "△"} ${escapeHtml(e.code)}${e.memo ? ` · ${escapeHtml(e.memo)}` : ""}
                     </span>
                   `).join("")}
                 </div>

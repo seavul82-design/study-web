@@ -1,0 +1,19 @@
+# Cloudflare Worker 설정 (사진 자동 채점 프록시)
+# 배포 명령: npx wrangler deploy   (worker 폴더에서 실행)
+name = "study-grade-photo"
+main = "grade-photo.js"
+compatibility_date = "2026-01-01"
+
+[vars]
+ALLOWED_ORIGINS = "https://seavul82-design.github.io"
+GEMINI_MODEL = "gemini-3.5-flash-lite"
+DAILY_LIMIT = "60"
+MINUTE_LIMIT = "4"
+
+# KV 네임스페이스는 wrangler kv namespace create USAGE 로 만든 뒤 id를 넣습니다.
+[[kv_namespaces]]
+binding = "USAGE"
+id = "REPLACE_WITH_KV_NAMESPACE_ID"
+
+# GEMINI_API_KEY 는 파일에 넣지 않습니다. 아래 명령으로 입력합니다.
+#   npx wrangler secret put GEMINI_API_KEY

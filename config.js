@@ -6,5 +6,6 @@
  */
 window.STUDY_CONFIG = {
   syncUrl: "https://script.google.com/macros/s/AKfycbxPKqw_-bc_-0DHnqwEsYU7fS9OaHLuJsg5pqJSDWYZyonA1iH-_h-_ifZqGQFJkPwXlA/exec",
+  gradeUrl: "",   // 사진 자동 채점 서버 주소 (worker/ 배포 후 입력, 예: https://study-grade-photo.<계정>.workers.dev/api/grade-photo)
   token: "rOFOcHoJxR8zMVNxOmQh1Lp8pRrdF8mN0tOf7FWm"
 };

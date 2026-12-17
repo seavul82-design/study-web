@@ -42,6 +42,7 @@
     };
   </script>
   <script src="shared/study-core.js"></script>
+  <script src="shared/photo-grader.js"></script>
 </head>
 <body class="min-h-screen antialiased">
   <div id="app" class="max-w-lg mx-auto min-h-screen bg-slate-50 shadow-sm flex flex-col">
@@ -107,6 +108,8 @@
 
       <!-- TAB 2: 체크리스트 & 오답 -->
       <section id="tab-checklist" class="hidden space-y-3.5">
+        <!-- 사진 자동 채점 카드 (shared/photo-grader.js) -->
+        <div id="photo-grader-slot"></div>
         <!-- Day Routine Toggle -->
         <div class="grid grid-cols-3 gap-1.5 bg-white p-1.5 rounded-xl border border-slate-200">
           <button id="routine-weekday" type="button" class="py-2 text-xs font-bold rounded-lg transition-all">평일</button>
@@ -1297,6 +1300,45 @@
       showToast(`${subject} 타임라인이 저장되었습니다.`);
     });
 
+    // 사진 자동 채점 결과를 오답 기록장과 오늘 타임라인에 저장
+    function savePhotoGrade(data) {
+      const subjMap = { "수학": "수학", "영어": "영어", "국어": "국어", "과학": "과학/사회", "사회": "과학/사회", "역사": "과학/사회" };
+      const hm = getNowHHMM();
+      const errs = state.errors[state.student];
+      data.items.forEach(it => {
+        errs.unshift({
+          id: "err_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
+          code: it.conceptCode,
+          type: it.result === "★" ? "star" : "tri",
+          memo: ("📸 " + it.no + "번 · " + it.explanation).slice(0, 120),
+          resolved: false,
+          source: "photo"
+        });
+      });
+      state.timelines[state.student].unshift({
+        id: "tl_" + Date.now(),
+        subject: subjMap[data.subject] || "오답 복습",
+        start: hm,
+        end: hm,
+        status: "사진 채점",
+        source: "photo",
+        summary: data.correctCount + "/" + data.totalCount + " 정답"
+      });
+      saveState();
+      renderChecklist();
+      renderShare();
+      showToast("사진 채점 결과를 저장했습니다.");
+    }
+    if (window.PhotoGrader) {
+      PhotoGrader.mount({
+        container: document.getElementById("photo-grader-slot"),
+        student: state.student,
+        onSave: savePhotoGrade,
+        onManual: () => document.getElementById("err-memo").focus(),
+        onFallback: () => copyText(buildTutorPrompt(), "질문 문장이 복사되었습니다! 제미나이 앱에 사진과 함께 붙여 넣으세요.")
+      });
+    }
+
     // 부모용 동기화/복사 데이터 (형식: study_sync_v1, 기존 필드 유지)
     function buildSyncPayload() {
       const tasks = getRoutines()[state.routine];
@@ -1313,7 +1355,7 @@
         routineName,
         completionPct: pct,
         timeline: state.timelines[state.student] || [],
-        errors: (state.errors[state.student] || []).map(e => ({ code: e.code, type: e.type, memo: e.memo, resolved: !!e.resolved })),
+        errors: (state.errors[state.student] || []).map(e => ({ code: e.code, type: e.type, memo: e.memo, resolved: !!e.resolved, source: e.source || "manual" })),
         note: (state.notes[state.student] || "").trim()
       };
     }
