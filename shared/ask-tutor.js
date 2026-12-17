@@ -84,8 +84,8 @@
         '</div>' +
         '<div class="grid grid-cols-3 gap-2">' +
           '<button id="aq-voice" type="button" class="text-xs font-bold text-slate-800 bg-slate-100 rounded-lg py-2.5 active:scale-95">🎤 말로 질문</button>' +
-          '<label class="text-center text-xs font-bold text-slate-800 bg-slate-100 rounded-lg py-2.5 cursor-pointer active:scale-95">📸 사진 첨부' +
-            '<input id="aq-photo" type="file" accept="image/*" capture="environment" class="hidden" /></label>' +
+          '<button id="aq-photo-open" type="button" class="text-xs font-bold text-slate-800 bg-slate-100 rounded-lg py-2.5 active:scale-95">📸 사진 찍기</button>' +
+          '<input id="aq-photo" type="file" accept="image/*" capture="environment" class="hidden" />' +
           '<button id="aq-text" type="button" class="text-xs font-bold text-slate-800 bg-slate-100 rounded-lg py-2.5 active:scale-95">⌨️ 글로 질문</button>' +
         '</div>' +
         '<p id="aq-voice-hint" class="hidden text-[11px] text-amber-700"></p>' +
@@ -162,9 +162,7 @@
     $("aq-text").addEventListener("click", function () { textEl.focus(); });
 
     // 사진 첨부: 압축 후 미리보기
-    $("aq-photo").addEventListener("change", function (e) {
-      var file = e.target.files[0];
-      e.target.value = "";
+    function usePhoto(file) {
       if (!file || !window.PhotoGrader) return;
       statusEl.textContent = "사진을 줄이는 중…";
       window.PhotoGrader.compress(file).then(function (blob) {
@@ -179,7 +177,30 @@
         statusEl.textContent = "사진을 읽지 못했습니다. 다른 사진을 골라 주세요.";
         statusEl.className = "text-[11px] text-rose-700";
       });
+    }
+
+    $("aq-photo").addEventListener("change", function (e) {
+      var file = e.target.files[0];
+      e.target.value = "";
+      usePhoto(file);
     });
+
+    $("aq-photo-open").addEventListener("click", function () {
+      if (!window.CameraCapture || !window.CameraCapture.supported()) {
+        $("aq-photo").click(); // 앱 안 카메라를 못 쓰면 카메라 앱 방식
+        return;
+      }
+      window.CameraCapture.open({
+        onCapture: function (blob) { usePhoto(blob); },
+        onError: function (reason) {
+          statusEl.textContent = reason === "denied"
+            ? "카메라 권한이 꺼져 있습니다. 허용하거나 카메라 앱으로 찍어 주세요."
+            : "카메라를 열지 못했습니다. 카메라 앱으로 찍어 주세요.";
+          statusEl.className = "text-[11px] text-rose-700";
+        }
+      });
+    });
+
     $("aq-photo-del").addEventListener("click", function () {
       state.photo = null;
       $("aq-photo-wrap").classList.add("hidden");

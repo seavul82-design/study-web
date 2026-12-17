@@ -88,8 +88,9 @@
           '<h2 class="text-sm font-bold text-slate-800">📸 사진 찍어 자동 채점</h2>' +
           '<span class="text-[11px] text-slate-500">문제 풀이를 찍으면 O · △ · ★ 로 채점</span>' +
         '</div>' +
-        '<div class="grid grid-cols-2 gap-2">' +
-          '<label class="text-center text-xs font-bold text-white bg-slate-800 rounded-lg py-2.5 cursor-pointer active:scale-95">카메라로 찍기' +
+        '<div class="grid grid-cols-3 gap-2">' +
+          '<button id="pg-cam-open" type="button" class="text-xs font-bold text-white bg-slate-800 rounded-lg py-2.5 active:scale-95">📷 카메라로 찍기</button>' +
+          '<label class="text-center text-xs font-bold text-slate-800 bg-slate-100 rounded-lg py-2.5 cursor-pointer active:scale-95">카메라 앱으로' +
             '<input id="pg-cam" type="file" accept="image/*" capture="environment" class="hidden" /></label>' +
           '<label class="text-center text-xs font-bold text-slate-800 bg-slate-100 rounded-lg py-2.5 cursor-pointer active:scale-95">앨범에서 고르기' +
             '<input id="pg-album" type="file" accept="image/*" class="hidden" /></label>' +
@@ -155,6 +156,21 @@
 
     camInput.addEventListener("change", function () { onPicked(camInput.files[0]); camInput.value = ""; });
     albumInput.addEventListener("change", function () { onPicked(albumInput.files[0]); albumInput.value = ""; });
+
+    box.querySelector("#pg-cam-open").addEventListener("click", function () {
+      if (!window.CameraCapture || !window.CameraCapture.supported()) {
+        setStatus("이 기기에서는 앱 안 카메라를 쓸 수 없습니다. '카메라 앱으로' 찍어 주세요.", "err");
+        return;
+      }
+      window.CameraCapture.open({
+        onCapture: function (blob) { onPicked(blob); },
+        onError: function (reason) {
+          setStatus(reason === "denied"
+            ? "카메라 권한이 꺼져 있습니다. 허용하거나 '카메라 앱으로' 찍어 주세요."
+            : "카메라를 열지 못했습니다. '카메라 앱으로' 찍어 주세요.", "err");
+        }
+      });
+    });
 
     goBtn.addEventListener("click", function () {
       if (!state.blob || state.busy || !enabled) return;
