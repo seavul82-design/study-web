@@ -1,0 +1,1330 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="학생 3 학습도우미" />
+  <meta name="theme-color" content="#312e81" id="theme-color-meta" />
+  <link rel="manifest" href="manifest-s3.json" />
+  <link rel="apple-touch-icon" href="icons/s3-180.png" />
+  <title>학생 3 맞춤 학습 도우미 (서경초 5학년)</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style>
+    html, body {
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", "Inter", sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .safe-pb { padding-bottom: calc(5.2rem + env(safe-area-inset-bottom, 0px)); }
+    .nav-pb { padding-bottom: env(safe-area-inset-bottom, 0px); }
+    .tab-active { font-weight: 700; }
+    .toast-anim {
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    .pre-wrap-box {
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+  </style>
+  <script src="config.js"></script>
+  <script>
+    window.STUDY_APP = {
+      storageKey: "seogyeong_s3_study_helper_v1",
+      mode: "student",
+      backupName: "학생3_맞춤학습",
+      buildPayload: function () { return buildSyncPayload(); }
+    };
+  </script>
+  <script src="shared/study-core.js"></script>
+</head>
+<body class="min-h-screen antialiased">
+  <div id="app" class="max-w-lg mx-auto min-h-screen bg-slate-50 shadow-sm flex flex-col">
+    <!-- Sticky Header -->
+    <header id="app-header" class="sticky top-0 z-30 bg-indigo-900 text-white px-4 pt-3 pb-3 shadow-md transition-colors duration-200">
+      <div class="flex items-center justify-between gap-2 mb-2.5">
+        <div class="min-w-0">
+          <p id="header-school-label" class="text-[11px] font-medium text-white/80 tracking-wide">화성 서경초 5학년 · 예비 초6</p>
+          <h1 class="text-base font-extrabold leading-tight truncate">맞춤 학습 도우미</h1>
+        </div>
+        <span class="px-2.5 py-1 text-[11px] font-extrabold rounded-md shadow-sm shrink-0 bg-white text-indigo-900">학생 3 전용</span>
+      </div>
+      <div id="student-level-bar" class="text-[11px] bg-white/15 rounded-md px-2.5 py-1.5 flex items-center justify-between gap-2">
+        <span id="student-level-text" class="truncate"></span>
+        <span id="today-date-label" class="shrink-0 font-semibold opacity-90"></span>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 px-3.5 pt-3.5 safe-pb space-y-4">
+      <!-- TAB 1: 요점 검색 -->
+      <section id="tab-summary" class="space-y-3">
+        <!-- Week Toggle -->
+        <div class="grid grid-cols-2 gap-2 bg-white p-1.5 rounded-xl border border-slate-200">
+          <button id="week-w1" type="button" class="py-2 text-xs font-bold rounded-lg transition-all">이번 주 (12/17~20)</button>
+          <button id="week-w2" type="button" class="py-2 text-xs font-bold rounded-lg transition-all">다음 주 (12/21~27)</button>
+        </div>
+
+        <!-- Search Box -->
+        <div class="relative">
+          <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m1.85-5.15a7 7 0 11-14 0 7 7 0 0114 0z"/>
+          </svg>
+          <input id="summary-search" type="search" placeholder="코드([수-2], [영-1]) 또는 키워드 검색" class="w-full pl-9 pr-9 py-2.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          <button id="clear-search" type="button" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1" aria-label="검색어 지우기">✕</button>
+        </div>
+
+        <!-- Subject Filter Chips -->
+        <div id="subject-chips" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
+
+        <!-- Summary Count -->
+        <div class="flex items-center justify-between text-xs text-slate-500 px-0.5">
+          <span id="summary-count"></span>
+          <span class="text-[11px]">▶ 강의 보기 · ★ 질문 연결</span>
+        </div>
+
+        <!-- Summary Cards Container -->
+        <div id="summary-list" class="space-y-2.5"></div>
+
+        <!-- Weekly Vocab Accordion -->
+        <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+          <button id="vocab-toggle" type="button" class="w-full px-3.5 py-3 flex items-center justify-between text-left font-bold text-sm text-slate-800 hover:bg-slate-50">
+            <span id="vocab-title">이번 주 필수 영단어 15개</span>
+            <svg id="vocab-arrow" class="w-4 h-4 text-slate-500 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+            </svg>
+          </button>
+          <div id="vocab-panel" class="hidden border-t border-slate-100 px-3.5 py-3 bg-slate-50/70">
+            <div id="vocab-grid" class="grid grid-cols-1 gap-1.5 text-xs"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: 체크리스트 & 오답 -->
+      <section id="tab-checklist" class="hidden space-y-3.5">
+        <!-- Day Routine Toggle -->
+        <div class="grid grid-cols-3 gap-1.5 bg-white p-1.5 rounded-xl border border-slate-200">
+          <button id="routine-weekday" type="button" class="py-2 text-xs font-bold rounded-lg transition-all">평일</button>
+          <button id="routine-sat" type="button" class="py-2 text-xs font-bold rounded-lg transition-all">토요일</button>
+          <button id="routine-sun" type="button" class="py-2 text-xs font-bold rounded-lg transition-all">일요일</button>
+        </div>
+
+        <!-- Progress Card -->
+        <div class="bg-white rounded-xl border border-slate-200 p-3.5 space-y-2">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold text-slate-800">오늘 학습 진행률</h2>
+            <span id="progress-label" class="text-sm font-extrabold text-blue-700">0%</span>
+          </div>
+          <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+            <div id="progress-bar" class="h-full bg-blue-600 rounded-full transition-all duration-300" style="width: 0%;"></div>
+          </div>
+          <div id="checklist-items" class="pt-1.5 space-y-1.5"></div>
+        </div>
+
+        <!-- Daily Study Timeline Card -->
+        <div class="bg-white rounded-xl border border-slate-200 p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold text-slate-800">오늘 하루 학습 타임라인</h2>
+            <span id="timeline-count" class="text-[11px] font-semibold text-slate-500">0건 기록</span>
+          </div>
+          <div class="grid grid-cols-3 gap-1.5">
+            <select id="tl-subject" class="text-xs bg-slate-50 border border-slate-200 rounded-lg px-2 py-2">
+              <option value="영어">영어</option>
+              <option value="국어">국어</option>
+              <option value="수학">수학</option>
+              <option value="과학/사회">과학/사회</option>
+              <option value="일일 점검">일일 점검</option>
+              <option value="오답 복습">오답 복습</option>
+            </select>
+            <input id="tl-start" type="time" class="text-xs bg-slate-50 border border-slate-200 rounded-lg px-2 py-2" />
+            <input id="tl-end" type="time" class="text-xs bg-slate-50 border border-slate-200 rounded-lg px-2 py-2" />
+          </div>
+          <div class="flex gap-2">
+            <button id="btn-tl-now" type="button" class="flex-1 py-2 text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition">지금 시각으로 빠른 기록</button>
+            <button id="btn-tl-add" type="button" class="px-4 py-2 text-xs font-bold text-white bg-slate-800 rounded-lg active:scale-95 transition">저장</button>
+          </div>
+          <div id="timeline-list" class="space-y-1.5 pt-1"></div>
+        </div>
+
+        <!-- Error Log Add Form -->
+        <div class="bg-white rounded-xl border border-slate-200 p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold text-slate-800">오답 기록장 (△ 실수 / ★ 개념 미숙)</h2>
+            <span id="error-badge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">미해결 0개</span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <select id="err-code" class="text-xs bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"></select>
+            <div class="grid grid-cols-2 gap-1 bg-slate-100 p-0.5 rounded-lg">
+              <button id="err-type-tri" type="button" class="text-xs font-bold rounded-md py-1.5 transition-all">△ 실수</button>
+              <button id="err-type-star" type="button" class="text-xs font-bold rounded-md py-1.5 transition-all">★ 개념</button>
+            </div>
+          </div>
+          <div class="flex gap-2">
+            <input id="err-memo" type="text" placeholder="예: 괄호 없는 -3² 부호 틀림" class="flex-1 text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <button id="btn-add-error" type="button" class="px-3.5 py-2 text-xs font-bold text-white bg-blue-700 rounded-lg shrink-0 active:scale-95 transition">기록</button>
+          </div>
+
+          <div id="error-list" class="space-y-2 pt-1"></div>
+        </div>
+      </section>
+
+      <!-- TAB 3: AI 질문 도우미 -->
+      <section id="tab-tutor" class="hidden space-y-3.5">
+        <div class="bg-white rounded-xl border border-slate-200 p-3.5 space-y-3">
+          <div>
+            <h2 class="text-sm font-bold text-slate-800">제미나이(Gemini) 질문 문장 만들기</h2>
+            <p class="text-[11px] text-slate-500 mt-0.5">아래에서 코드와 내용을 고르고 복사해, 아이폰·안드로이드 제미나이 앱에 문제 사진과 함께 붙여 넣으세요.</p>
+          </div>
+
+          <div class="space-y-2">
+            <label for="tutor-code" class="block text-xs font-semibold text-slate-700">1. 요점 써머리 코드 선택</label>
+            <select id="tutor-code" class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500"></select>
+          </div>
+
+          <div class="space-y-2">
+            <label for="tutor-question" class="block text-xs font-semibold text-slate-700">2. 어디가 헷갈리나요? (선택)</label>
+            <textarea id="tutor-question" rows="2" placeholder="예: 여기 (-3)²이랑 -3²가 왜 다른지 모르겠어요. (사진을 같이 첨부할 거면 비워도 돼요!)" class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+          </div>
+
+          <div class="space-y-1.5 bg-slate-50 p-2.5 rounded-lg border border-slate-100">
+            <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+              <input id="opt-hint" type="checkbox" checked class="rounded text-blue-600 focus:ring-blue-500" />
+              <span>정답 바로 주지 말고, 힌트와 단계별 설명 먼저 요청</span>
+            </label>
+            <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+              <input id="opt-quiz" type="checkbox" checked class="rounded text-blue-600 focus:ring-blue-500" />
+              <span>비슷한 쉬운 확인 문제 1개 같이 내달라고 요청</span>
+            </label>
+            <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+              <input id="opt-next" type="checkbox" class="rounded text-blue-600 focus:ring-blue-500" />
+              <span id="opt-next-label">중2 연계 포인트도 짧게 덧붙여 달라고 요청</span>
+            </label>
+          </div>
+
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-slate-700">생성된 질문 문장 미리보기</span>
+            </div>
+            <div id="tutor-preview" class="pre-wrap-box text-xs leading-relaxed bg-slate-900 text-slate-100 rounded-xl p-3 border border-slate-700 max-h-52 overflow-y-auto"></div>
+          </div>
+
+          <button id="btn-copy-prompt" type="button" class="w-full py-3 text-sm font-bold text-white bg-blue-700 rounded-xl shadow-sm active:scale-[0.98] transition flex items-center justify-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+            </svg>
+            질문 문장 복사하기
+          </button>
+        </div>
+
+        <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900 leading-relaxed">
+          <p class="font-bold mb-1">💡 스마트폰에서 더 쉽게 쓰는 팁</p>
+          <p>이 화면을 <strong>사파리 공유 → 홈 화면에 추가</strong>(안드로이드는 크롬 ⋮ → 홈 화면에 추가)하면 앱처럼 열립니다. 질문 복사 후 제미나이 앱에 붙여 넣고 문제 사진을 올리면 바로 눈높이 설명을 들을 수 있어요.</p>
+        </div>
+      </section>
+
+      <!-- TAB 4: 부모님 공유 -->
+      <section id="tab-share" class="hidden space-y-3.5">
+        <div class="bg-white rounded-xl border border-slate-200 p-3.5 space-y-3">
+          <div>
+            <h2 class="text-sm font-bold text-slate-800">부모님께 오늘 학습 결과 공유</h2>
+            <p class="text-[11px] text-slate-500 mt-0.5">완료율과 △/★ 오답 기록을 한 번에 정리해 카카오톡·문자로 보낼 수 있습니다.</p>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2 text-center">
+            <div class="bg-slate-50 rounded-lg p-2.5 border border-slate-100">
+              <div class="text-[11px] text-slate-500">완료율</div>
+              <div id="share-stat-rate" class="text-lg font-extrabold text-blue-700 mt-0.5">0%</div>
+            </div>
+            <div class="bg-slate-50 rounded-lg p-2.5 border border-slate-100">
+              <div class="text-[11px] text-slate-500">△ 실수</div>
+              <div id="share-stat-tri" class="text-lg font-extrabold text-sky-700 mt-0.5">0</div>
+            </div>
+            <div class="bg-slate-50 rounded-lg p-2.5 border border-slate-100">
+              <div class="text-[11px] text-slate-500">★ 개념</div>
+              <div id="share-stat-star" class="text-lg font-extrabold text-amber-600 mt-0.5">0</div>
+            </div>
+          </div>
+
+          <div class="space-y-1.5">
+            <label for="share-note" class="block text-xs font-semibold text-slate-700">부모님께 한마디 (선택)</label>
+            <input id="share-note" type="text" placeholder="예: 오늘 수학 [수-2]가 조금 헷갈렸어요." class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+
+          <div class="space-y-1.5">
+            <span class="text-xs font-semibold text-slate-700">카톡·문자 전송 문구 미리보기</span>
+            <div id="share-preview" class="pre-wrap-box text-xs leading-relaxed bg-amber-50/70 text-slate-800 rounded-xl p-3 border border-amber-200 max-h-56 overflow-y-auto"></div>
+          </div>
+
+          <button id="btn-copy-parent-json" type="button" class="w-full py-3 text-sm font-bold text-white bg-slate-900 hover:bg-slate-800 rounded-xl shadow-sm active:scale-[0.98] transition flex items-center justify-center gap-2">
+            부모앱용 데이터 코드 복사 (타임라인·오답 포함)
+          </button>
+          <button id="btn-copy-share" type="button" class="w-full py-2.5 text-xs font-bold text-slate-700 bg-yellow-300 hover:bg-yellow-200 rounded-xl active:scale-[0.98] transition">
+            카톡·문자 텍스트로 복사하기 (보조용)
+          </button>
+
+          <button id="btn-open-reset" type="button" class="w-full py-2 text-xs font-semibold text-slate-500 hover:text-rose-600 transition">
+            오늘 체크리스트 초기화
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Tab Navigation -->
+    <nav class="fixed bottom-0 left-0 right-0 z-30 bg-white border-t border-slate-200 nav-pb shadow-[0_-2px_10px_rgba(0,0,0,0.04)]">
+      <div class="max-w-lg mx-auto grid grid-cols-4 h-14">
+        <button type="button" data-tab="summary" class="nav-btn flex flex-col items-center justify-center gap-0.5 text-[11px] transition-colors">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
+          </svg>
+          <span>요점 검색</span>
+        </button>
+        <button type="button" data-tab="checklist" class="nav-btn flex flex-col items-center justify-center gap-0.5 text-[11px] transition-colors">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
+          </svg>
+          <span>체크·오답</span>
+        </button>
+        <button type="button" data-tab="tutor" class="nav-btn flex flex-col items-center justify-center gap-0.5 text-[11px] transition-colors">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+          </svg>
+          <span>질문 도우미</span>
+        </button>
+        <button type="button" data-tab="share" class="nav-btn flex flex-col items-center justify-center gap-0.5 text-[11px] transition-colors">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/>
+          </svg>
+          <span>부모님 공유</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-slate-900/90 text-white text-xs font-semibold shadow-lg opacity-0 pointer-events-none toast-anim"></div>
+
+  <!-- Reset Confirm Modal -->
+  <div id="reset-modal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-xs w-full p-5 space-y-3 shadow-xl">
+      <h3 class="text-base font-bold text-slate-900">체크리스트 초기화</h3>
+      <p class="text-xs text-slate-600 leading-relaxed">현재 학생의 선택된 요일 체크 항목만 모두 해제할까요? 오답 기록장은 그대로 유지됩니다.</p>
+      <div class="grid grid-cols-2 gap-2 pt-1">
+        <button id="btn-cancel-reset" type="button" class="py-2 text-xs font-bold text-slate-600 bg-slate-100 rounded-lg">취소</button>
+        <button id="btn-confirm-reset" type="button" class="py-2 text-xs font-bold text-white bg-rose-600 rounded-lg">초기화</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DATA = {
+      s1: {
+        name: "학생 1",
+        school: "화성 반월중 1학년 · 예비 중2",
+        nextGrade: "중2",
+        levelSummary: "국어 Lv.2 · 영어 Lv.1 · 수학 Lv.1 · 과학/사회 Lv.1",
+        tutorPersona: "국어(기본), 사회(기초), 영어·수학·과학(최기초) 수준이야.",
+        theme: {
+          headerBg: "bg-blue-900",
+          metaColor: "#1e3a8a",
+          accentText: "text-blue-700",
+          accentBg: "bg-blue-700",
+          accentLight: "bg-blue-50 text-blue-800 border-blue-200",
+          barBg: "bg-blue-600",
+          chipActive: "bg-blue-700 text-white border-blue-700",
+          tabActive: "text-blue-700"
+        },
+        summaries: {
+          w1: [
+            { code: "[영-1]", subject: "영어", title: "be동사 현재형 (am/are/is)", rule: "I → am / You, We, They, 복수 → are / He, She, It, 1명 → is", trap: "Minho and Jiwon은 2명이므로 are!", ex: "I am happy. / She is my best friend." },
+            { code: "[영-2]", subject: "영어", title: "일반동사 3인칭 단수 (-s/-es)", rule: "He/She/It(나·너 아닌 1명)일 때만 동사에 -s/-es (o,s,ch,sh,x는 +es, 자음+y는 i+es, have→has)", trap: "Mina, My brother, Mom, The cat 모두 3인칭 단수!", ex: "He watches TV. / Mina studies English." },
+            { code: "[영-3]", subject: "영어", title: "동사 원형 유지", rule: "I, You, We, They 또는 복수 주어면 동사 모양을 바꾸지 않음!", trap: "We studies (X) → We study (O)", ex: "We study math. / They clean the room." },
+            { code: "[수-1]", subject: "수학", title: "덧셈 부호 규칙", rule: "같은 부호: 숫자 더하고 공통 부호 / 다른 부호: 큰 수에서 작은 수 빼고 큰 수 부호", trap: "(-4)+(-7)에서 +로 착각 금지!", ex: "(-4)+(-7)=-11 / (+7)+(-10)=-3" },
+            { code: "[수-2]", subject: "수학", title: "뺄셈 → 덧셈 변환", rule: "빼기(-)는 더하기(+)로 바꾸고 바로 뒷수의 부호를 반대로 바꿈!", trap: "뒷수 부호를 꼭 반대로 바꾸기", ex: "(-5)-(-8)=(-5)+(+8)=+3" },
+            { code: "[수-3]", subject: "수학", title: "곱셈·나눗셈 부호", rule: "같은 부호 (+), 다른 부호 (-) / 음수 짝수 개 (+), 홀수 개 (-) / 0 곱하면 0", trap: "(-2)×(+3)×(-4)는 음수 2개라 (+)", ex: "(-3)×(-4)=+12 / (-18)÷(+3)=-6" },
+            { code: "[수-4]", subject: "수학", title: "거듭제곱 괄호 주의", rule: "괄호 있음 (-3)² = +9 / 괄호 없음 -3² = -9 / (-1) 홀수제곱 = -1", trap: "괄호 유무에 따라 부호가 정반대!", ex: "(-2)²=+4, -2²=-4, (-1)⁵=-1" },
+            { code: "[수-5]", subject: "수학", title: "[중2 맛보기] 유한·무한소수", rule: "소수점 아래 끝이 있으면 유한소수, 끝없이 이어지면 무한소수(순환소수)", trap: "1/3처럼 끝없이 가는 건 무한소수", ex: "1/4=0.25(유한) / 1/3=0.333...(무한)" },
+            { code: "[국-1]", subject: "국어", title: "비문학 4단계 독해", rule: "① 제목·소제목 보기 ② 중심 문장 밑줄 ③ 문단 관계(문제-해결 등) ④ 한 문장 요약", trap: "세부 예시만 외우지 않기", ex: "두꺼운 책은 지침 → 쉬운 책부터 10쪽씩" },
+            { code: "[국-2]", subject: "국어", title: "명사 vs 동사", rule: "명사: 이름(사람·사물·장소) / 동사: 움직임·동작(~ㄴ다로 끝남)", trap: "동작이면 동사, 이름이면 명사", ex: "우유·책상(명사) / 달린다·먹는다(동사)" },
+            { code: "[국-3]", subject: "국어", title: "형용사 vs 부사", rule: "형용사: 성질·상태(푸르다, 귀엽다) / 부사: 동사·형용사를 꾸미는 말", trap: "매우·빨리는 부사!", ex: "빨리 뛴다, 매우 춥다(부사)" },
+            { code: "[과-1]", subject: "과학", title: "기체의 압력", rule: "기체 입자가 용기 벽면에 부딪치며 누르는 힘. 누르면 충돌↑ 압력↑", trap: "공간이 좁아지면 충돌 횟수 증가", ex: "풍선을 손으로 꾹 누름" },
+            { code: "[과-2]", subject: "과학", title: "보일 법칙 (온도 일정)", rule: "압력↑ 부피↓ (압력 2배 → 부피 1/2배). 기억: 보일은 반대!", trap: "압력이 낮아지면 부피가 커짐", ex: "물속 공기 방울이 위로 갈수록 커짐" },
+            { code: "[과-3]", subject: "과학", title: "샤를 법칙 (압력 일정)", rule: "온도↑ → 입자 운동 빨라짐 → 부피↑. 기억: 샤를은 같이!", trap: "겨울철엔 온도가 낮아 부피 감소", ex: "뜨거운 물에 찌그러진 탁구공 펴짐" },
+            { code: "[과-4]", subject: "과학", title: "[중2 맛보기] 밀도", rule: "밀도 = 질량 ÷ 부피. 물(1)보다 작으면 위에 뜨고 크면 가라앉음", trap: "식용유는 물보다 밀도가 작음", ex: "물 위에 식용유가 뜸" },
+            { code: "[사-1]", subject: "사회/역사", title: "사회화와 기관", rule: "사회의 언어·규칙을 배우는 과정 = 사회화. 1차(가정·또래), 2차(학교·직장)", trap: "가장 먼저 배우는 곳은 가정(1차)", ex: "예절, 규칙 학습" },
+            { code: "[역-1]", subject: "사회/역사", title: "[중2 맛보기] 역사·사료", rule: "과거 사실(사건 자체) vs 기록(역사가 해석) / 유물·문서 증거 = 사료", trap: "증거 자료는 모두 사료", ex: "임진왜란(사실) / 난중일기(기록·사료)" },
+            { code: "[역-2]", subject: "사회/역사", title: "[중2 맛보기] 구석기 시대", rule: "돌을 떼어 만든 뗀석기, 동굴·막집 거주, 사냥·채집 이동 생활", trap: "농사 짓는 정착은 신석기!", ex: "주먹도끼, 동굴, 막집" }
+          ],
+          w2: [
+            { code: "[영-4]", subject: "영어", title: "조동사 can (~할 수 있다)", rule: "can + 동사원형 / 부정: can't + 동사원형 / 의문: Can + 주어 + 동사원형?", trap: "She can swims (X) → swim (O)", ex: "I can swim. / She can't cook." },
+            { code: "[영-5]", subject: "영어", title: "현재진행형 (~하는 중이다)", rule: "be동사(am/are/is) + 동사-ing (write→writing, run→running)", trap: "be동사 빼먹지 않기!", ex: "He is sleeping now." },
+            { code: "[영-6]", subject: "영어", title: "[중2 맛보기] 미래 will", rule: "will + 동사원형 (~할 것이다) / 부정: won't + 동사원형", trap: "tomorrow, tonight와 함께 씀", ex: "I will study tomorrow." },
+            { code: "[수-6]", subject: "수학", title: "곱셈 기호 생략", rule: "숫자를 문자 앞에 쓰고 × 생략, 1은 생략(-1은 -만), 문자는 알파벳 순", trap: "1a (X) → a (O)", ex: "3×x=3x / (-1)×a=-a / b×a×2=2ab" },
+            { code: "[수-7]", subject: "수학", title: "식의 값 (대입)", rule: "문자 자리에 괄호 ( )를 쳐서 숫자를 대신 넣고 계산", trap: "음수 대입 시 괄호 필수!", ex: "x=-2일 때 3(-2)+1=-5" },
+            { code: "[수-8]", subject: "수학", title: "일차식 덧셈·뺄셈", rule: "문자와 차수가 같은 동류항끼리 앞의 숫자만 계산", trap: "x와 숫자는 더할 수 없음", ex: "4x+5-x-2=3x+3" },
+            { code: "[수-9]", subject: "수학", title: "일차방정식 (이항)", rule: "등호(=) 넘으면 부호 반대(+ ↔ -)! x는 왼쪽, 숫자는 오른쪽", trap: "이항할 때 부호 안 바꾸는 실수 주의", ex: "2x+3=11 → 2x=8 → x=4" },
+            { code: "[수-10]", subject: "수학", title: "[중2 맛보기] 지수법칙", rule: "밑이 같은 수끼리 곱하면 지수는 더하기(+)", trap: "곱셈인데 지수를 곱하면 안 됨!", ex: "a²×a³=a⁵ / 2²×2³=2⁵" },
+            { code: "[국-4]", subject: "국어", title: "문학의 4갈래", rule: "시(운율), 소설(이야기), 희곡/극(대사·행동), 수필(자유로운 경험·감상)", trap: "일기·기행문은 수필!", ex: "일기, 편지 → 수필" },
+            { code: "[국-5]", subject: "국어", title: "직유법 vs 은유법", rule: "직유: ~처럼, ~같이, ~듯 / 은유: A는 B이다(은근히 빗댐)", trap: "연결어 있으면 직유!", ex: "구름 같은 솜사탕(직유) / 마음은 호수(은유)" },
+            { code: "[국-6]", subject: "국어", title: "의인법", rule: "사람이 아닌 대상(동물·사물·자연)을 사람처럼 표현", trap: "말·웃음·노래 같은 인간 행동", ex: "바람이 노래한다." },
+            { code: "[과-5]", subject: "과학", title: "6가지 상태 변화", rule: "고→액(융해), 액→고(응고), 액→기(기화), 기→액(액화), 고↔기(승화)", trap: "융해/응고, 기화/액화 방향 헷갈림 주의", ex: "얼음 녹음(융해) / 물 끓음(기화)" },
+            { code: "[과-6]", subject: "과학", title: "열 흡수 vs 열 방출", rule: "흡수(가열): 융해·기화·승화(고→기) / 방출(냉각): 응고·액화·승화(기→고)", trap: "흡수하면 주변이 시원해짐!", ex: "손 소독제 시원함(기화 흡수)" },
+            { code: "[과-7]", subject: "과학", title: "[중2 맛보기] 원소·원자", rule: "원소: 물질을 이루는 성분 종류 / 원자: 가장 작은 입자", trap: "종류=원소, 알갱이=원자", ex: "물 = 수소·산소 원소" },
+            { code: "[사-2]", subject: "사회/역사", title: "문화 이해 태도", rule: "문화 상대주의(존중·이해), 자문화 중심주의(내 문화 최고), 문화 사대주의(남의 문화만 최고)", trap: "바람직한 태도는 문화 상대주의", ex: "식사 예절 존중하기" },
+            { code: "[역-2]", subject: "사회/역사", title: "[중2 맛보기] 청동기 시대", rule: "청동기 사용, 농사 발달 → 빈부 격차·계급 발생, 지배자 무덤 = 고인돌", trap: "비파형 동검·반달 돌칼", ex: "고인돌" },
+            { code: "[역-3]", subject: "사회/역사", title: "[중2 맛보기] 고조선", rule: "단군왕검 건국(홍익인간), 사회 질서를 위한 8조법", trap: "최초의 국가", ex: "생명·재산·노동 중시" }
+          ]
+        },
+        vocab: {
+          w1: [
+            ["study [스터디]", "공부하다"], ["listen [리슨]", "듣다"], ["speak [스피크]", "말하다"],
+            ["write [라이트]", "쓰다"], ["read [리드]", "읽다"], ["watch [와치]", "시청하다"],
+            ["clean [클린]", "청소하다"], ["help [헬프]", "돕다"], ["learn [런]", "배우다"],
+            ["remember [리멤버]", "기억하다"], ["easy [이지]", "쉬운"], ["important [임포턴트]", "중요한"],
+            ["together [투게더]", "함께"], ["usually [유주얼리]", "보통, 대개"], ["take care of", "~을 돌보다"]
+          ],
+          w2: [
+            ["swim [스윔]", "수영하다"], ["cook [쿡]", "요리하다"], ["sing [싱]", "노래하다"],
+            ["dance [댄스]", "춤추다"], ["draw [드로우]", "그리다"], ["run [런]", "달리다"],
+            ["sleep [슬립]", "자다"], ["tomorrow [투모로우]", "내일"], ["morning [모닝]", "아침"],
+            ["weather [웨더]", "날씨"], ["sunny [써니]", "화창한"], ["rainy [레이니]", "비 오는"],
+            ["family [패밀리]", "가족"], ["happy [해피]", "행복한"], ["tired [타이어드]", "피곤한"]
+          ]
+        }
+      },
+      s2: {
+        name: "학생 2",
+        school: "화성 반월중 1학년 · 예비 중2",
+        nextGrade: "중2",
+        levelSummary: "국어 Lv.3 · 영어 Lv.2 · 수학 Lv.1+ · 역사 Lv.3 · 과학 Lv.1~2",
+        tutorPersona: "국어·사회는 상위권(중2 예습 중), 영어는 기본, 수학·과학은 기초 보강 중이야.",
+        theme: {
+          headerBg: "bg-emerald-900",
+          metaColor: "#064e3b",
+          accentText: "text-emerald-700",
+          accentBg: "bg-emerald-700",
+          accentLight: "bg-emerald-50 text-emerald-800 border-emerald-200",
+          barBg: "bg-emerald-600",
+          chipActive: "bg-emerald-700 text-white border-emerald-700",
+          tabActive: "text-emerald-700"
+        },
+        summaries: {
+          w1: [
+            { code: "[영-1]", subject: "영어", title: "일반동사 부정문·의문문", rule: "부정: don't/doesn't + 동사원형 / 의문: Do/Does + 주어 + 동사원형?", trap: "Does he plays? (X) → play (O)", ex: "She doesn't like milk." },
+            { code: "[영-2]", subject: "영어", title: "[중2 연계] 과거 시제", rule: "신호어(yesterday, last ~, ago) → 규칙 +ed / 부정·의문 didn't, Did + 동사원형", trap: "Did you went? (X) → go (O)", ex: "Tom didn't eat breakfast." },
+            { code: "[영-3]", subject: "영어", title: "필수 불규칙 동사", rule: "go→went, see→saw, eat→ate, take→took, ride→rode, bring→brought", trap: "read의 과거형 철자 같음(발음 레드)", ex: "They ate pizza yesterday." },
+            { code: "[수-1]", subject: "수학", title: "혼합계산 절대 순서", rule: "① 거듭제곱 → ② 괄호(소→중→대) → ③ 곱셈·나눗셈 → ④ 덧셈·뺄셈", trap: "뺄셈보다 곱셈 먼저!", ex: "10-(-3)×4 = 10-(-12)=22" },
+            { code: "[수-2]", subject: "수학", title: "거듭제곱 부호 함정", rule: "(-2)²=+4 vs -2²=-4 / (-1)짝수=+1, (-1)홀수=-1", trap: "괄호 밖 마이너스 놓치지 않기", ex: "-2⁴+(-2)² = -16+4=-12" },
+            { code: "[수-3]", subject: "수학", title: "유리수 곱셈·나눗셈", rule: "① 부호 먼저 확정 ② 나눗셈은 역수 곱셈으로 ③ 대각선 약분", trap: "역수 바꿀 때 부호는 그대로 유지!", ex: "(-2/3)÷(-4/9) = (+2/3)×(9/4)=+3/2" },
+            { code: "[수-4]", subject: "수학", title: "'잘못 계산' 대표 유형", rule: "① 잘못 계산한 식으로 어떤 수(□) 먼저 구하기 ② 바른 식에 대입", trap: "□만 구하고 끝내지 말기!", ex: "□+(-4)=-10 → □=-6 → 답 24" },
+            { code: "[수-5]", subject: "수학", title: "[중2 예습] 유한·순환소수", rule: "끝이 있는 소수(유한) vs 일정 숫자가 반복되는 무한소수(순환)", trap: "2/3, 1/6은 순환소수", ex: "3/4=0.75(유한) / 2/3=0.666...(순환)" },
+            { code: "[국-1]", subject: "국어", title: "[중2 예습] 설명 방법", rule: "정의(뜻 밝힘), 예시(구체 사례), 비교(공통점), 대조(차이점)", trap: "공통=비교, 차이=대조", ex: "디지털 vs 종이책(대조)" },
+            { code: "[국-2]", subject: "국어", title: "관형사 vs 부사", rule: "관형사: 체언(명사) 꾸밈 / 부사: 주로 용언(동사·형용사) 꾸밈", trap: "관형사는 활용(어미 변화) 안 함", ex: "새 신(관형사) / 훨씬(부사)" },
+            { code: "[국-3]", subject: "국어", title: "동사 vs 형용사 판별", rule: "현재 진행(~고 있다), 명령(~아라/어라)이 자연스러우면 동사, 안 되면 형용사", trap: "파랗다→파라라(X) 형용사", ex: "자란다(동) / 파랗다(형)" },
+            { code: "[과-1]", subject: "과학", title: "보일 법칙 계산", rule: "온도 일정할 때 P₁V₁ = P₂V₂. 입자 크기·개수 불변, 충돌 횟수만 변화!", trap: "부피 줄어도 입자 크기는 그대로", ex: "1기압 60mL → 3기압 20mL" },
+            { code: "[과-2]", subject: "과학", title: "샤를 법칙 원리", rule: "압력 일정, 온도↑ → 입자 운동 속도↑ → 입자 사이 거리↑ → 부피↑", trap: "입자 자체 크기가 커지는 게 아님", ex: "열기구 상승, 여름철 타이어" },
+            { code: "[과-3]", subject: "과학", title: "[중2 예습] 밀도", rule: "밀도 = 질량 ÷ 부피. 고유 특성이므로 잘라도 밀도 그대로!", trap: "반으로 잘라도 밀도 절반(X)!", ex: "40g÷8cm³=5g/cm³ / 에탄올(0.79)" },
+            { code: "[역-1]", subject: "사회/역사", title: "역사의 의미 & 사료", rule: "사실로서의 역사(객관적 사건) vs 기록으로서의 역사(주관적 해석 포함)", trap: "유물·문헌 증거 = 사료", ex: "해석 개입 여부로 구별" },
+            { code: "[역-2]", subject: "사회/역사", title: "구석기 vs 신석기", rule: "구석기(뗀석기·이동·동굴/막집) vs 신석기(간석기·빗살무늬 토기·움집·농경/목축 정착)", trap: "신석기 혁명 = 농경·목축 시작", ex: "돌을 뗌 vs 갈아 만듦" }
+          ],
+          w2: [
+            { code: "[영-4]", subject: "영어", title: "빈도부사 위치", rule: "always > usually > often > sometimes > never / 위치: 조비뒤 일앞!", trap: "일반동사 앞, be/조동사 뒤", ex: "He is always kind. / I usually walk." },
+            { code: "[영-5]", subject: "영어", title: "비교급 (~보다 더)", rule: "짧은 단어: -er + than / 긴 단어: more + 원급 + than", trap: "more taller (X) 이중 비교 금지", ex: "taller than me / more useful" },
+            { code: "[영-6]", subject: "영어", title: "[중2 연계] 최상급", rule: "the + -est + in(장소)/of(복수) / 긴 단어: the most + 원급", trap: "최상급 앞 관사 the 필수!", ex: "the tallest boy in class" },
+            { code: "[수-6]", subject: "수학", title: "분배법칙 괄호 풀기", rule: "괄호 앞 음수(-)를 안의 모든 항에 빠짐없이 곱하기", trap: "뒷항 부호 안 바꾸는 실수 최다!", ex: "-2(3x-4) = -6x+8" },
+            { code: "[수-7]", subject: "수학", title: "복잡한 일차방정식", rule: "① 괄호 풀기 ② 분수는 최소공배수, 소수는 10·100 곱하기 ③ 이항 → x", trap: "상수항에도 최소공배수 곱하기!", ex: "(x-1)/2=3 → x-1=6 → x=7" },
+            { code: "[수-8]", subject: "수학", title: "해가 주어진 유형", rule: "x=k가 해라면 원래 식 x 자리에 k를 대입해 상수 a 구하기", trap: "부호 챙기며 대입", ex: "2x+a=7 (x=2) → 4+a=7 → a=3" },
+            { code: "[수-9]", subject: "수학", title: "[중2 예습] 지수법칙", rule: "aᵐ×aⁿ=aᵐ⁺ⁿ / (aᵐ)ⁿ=aᵐⁿ / aᵐ÷aⁿ=aᵐ⁻ⁿ(m>n)", trap: "(x²)³=x⁶ (곱하기!)", ex: "a⁵÷a²=a³" },
+            { code: "[국-4]", subject: "국어", title: "소설 갈등 4유형", rule: "내적(마음속 고민) vs 외적(인물↔인물/사회/자연)", trap: "갈등은 사건 전개·주제 드러냄", ex: "선택의 기로(내적)" },
+            { code: "[국-5]", subject: "국어", title: "[중2 예습] 서술자 시점", rule: "1인칭('나'): 주인공/관찰자 vs 3인칭('그'): 관찰자/전지적 작가", trap: "속마음 다 알면 전지적!", ex: "'나' 등장 = 1인칭" },
+            { code: "[국-6]", subject: "국어", title: "[중2 예습] 반어 · 역설", rule: "반어(겉·속 반대) vs 역설(겉은 모순이나 깊은 진리)", trap: "구별 기준 확실히!", ex: "참 잘했다(반어) / 소리 없는 아우성(역설)" },
+            { code: "[과-4]", subject: "과학", title: "상태 변화 시 온도 일정", rule: "녹는점·어는점·끓는점에서 열을 상태 변화에 써서 온도 일정!", trap: "가열해도 끓는 동안 100℃ 유지", ex: "물 끓는 구간 수평선" },
+            { code: "[과-5]", subject: "과학", title: "열 흡수 vs 열 방출", rule: "흡수(융해·기화·승화 고→기) 주변↓ / 방출(응고·액화·승화 기→고) 주변↑", trap: "이글루 물 뿌리기 = 응고 방출", ex: "마당에 물 뿌리기(기화 흡수)" },
+            { code: "[과-6]", subject: "과학", title: "[중2 예습] 원소·원자·분자", rule: "원소(성분 종류), 원자(가장 작은 입자), 분자(성질을 갖는 가장 작은 입자)", trap: "물(H₂O) = 원소 2종, 원자 3개", ex: "분자 vs 원자 수 구분" },
+            { code: "[역-3]", subject: "사회/역사", title: "청동기·고조선", rule: "비파형 동검·반달 돌칼·고인돌, 계급 발생 / 고조선(단군왕검 제정일치, 8조법)", trap: "단군왕검 = 제사장 + 군장", ex: "홍익인간" },
+            { code: "[역-4]", subject: "사회/역사", title: "철기·여러 나라", rule: "세형 동검·명도전(중국 교류) / 제천 행사: 부여(영고), 고구려(동맹), 동예(무천)", trap: "부영고·고동맹·동무천", ex: "철제 농기구 → 생산력↑" }
+          ]
+        },
+        vocab: {
+          w1: [
+            ["study / studied", "공부하다"], ["remember", "기억하다"], ["important", "중요한"],
+            ["usually", "보통, 대개"], ["together", "함께"], ["take care of", "~을 돌보다"],
+            ["clean / cleaned", "청소하다"], ["finish / finished", "끝내다"], ["bring / brought", "가져오다"],
+            ["library", "도서관"], ["breakfast", "아침 식사"], ["sandwich", "샌드위치"],
+            ["yesterday", "어제"], ["last night", "어젯밤"], ["two days ago", "이틀 전"]
+          ],
+          w2: [
+            ["always", "항상"], ["often", "자주"], ["sometimes", "때때로"],
+            ["never", "결코 ~않다"], ["fast / faster", "빠른"], ["tall / taller", "키 큰"],
+            ["useful", "유용한"], ["expensive", "비싼"], ["popular", "인기 있는"],
+            ["different", "다른"], ["same", "같은"], ["compare", "비교하다"],
+            ["season", "계절"], ["country", "나라, 시골"], ["favorite", "가장 좋아하는"]
+          ]
+        }
+      },
+      s3: {
+        name: "학생 3",
+        school: "화성 서경초 5학년 · 예비 6학년",
+        nextGrade: "초6",
+        levelSummary: "기초 1.5단계 (초5 기초 80% + 초6 맛보기 20%)",
+        tutorPersona: "화성 서경초등학교 5학년(예비 6학년) 기초 1.5단계 수준이야.",
+        theme: {
+          headerBg: "bg-indigo-900",
+          metaColor: "#312e81",
+          accentText: "text-indigo-700",
+          accentBg: "bg-indigo-700",
+          accentLight: "bg-indigo-50 text-indigo-800 border-indigo-200",
+          barBg: "bg-indigo-600",
+          chipActive: "bg-indigo-700 text-white border-indigo-700",
+          tabActive: "text-indigo-700"
+        },
+        summaries: {
+          w1: [
+            { code: "[영-1]", subject: "영어", title: "be동사 기초 (am/are/is)", rule: "I → am / You, We, They → are / He, She, It → is", trap: "He am (X) → He is (O)", ex: "I am a student. / She is kind." },
+            { code: "[영-2]", subject: "영어", title: "기초 일반동사 현재형", rule: "좋아하다(like), 가다(go), 먹다(eat) — He/She 뒤에는 -s/-es!", trap: "She like (X) → She likes (O)", ex: "I like apples. / He likes pizza." },
+            { code: "[수-1]", subject: "수학", title: "소수의 곱셈 (소수×자연수)", rule: "자연수처럼 먼저 곱한 뒤, 소수점 아래 자릿수만큼 점을 찍기!", trap: "소수점 위치 한 칸 밀림 주의", ex: "0.4 × 3 = 1.2" },
+            { code: "[수-2]", subject: "수학", title: "평균 구하기", rule: "평균 = (자료의 합) ÷ (자료의 수)", trap: "더하기만 하고 개수 안 나누기 주의", ex: "(70+80+90) ÷ 3 = 80" },
+            { code: "[수-3]", subject: "수학", title: "[6학년 맛보기] 분수의 나눗셈", rule: "분모가 같으면 분자끼리 나누기! (또는 역수 곱셈 맛보기)", trap: "분자끼리 먼저 나눠 떨어지는지 확인", ex: "4/5 ÷ 2/5 = 4 ÷ 2 = 2" },
+            { code: "[국-1]", subject: "국어", title: "비문학 중심 내용 찾기", rule: "문단마다 가장 중요한 1문장에 밑줄 긋고 누가/무엇을 했는지 정리", trap: "예시 문장을 중심 문장으로 착각하지 않기", ex: "설명하는 글의 중심 생각 파악" },
+            { code: "[국-2]", subject: "국어", title: "문장 호응(주어-서술어)", rule: "'나는/내가'(주어)와 끝맺음 말(서술어)이 자연스럽게 어울리게 쓰기", trap: "'결코 ~한다'(X) → '결코 ~않는다'(O)", ex: "나는 반드시 성공할 것이다." },
+            { code: "[과-1]", subject: "과학", title: "산성 vs 염기성 용액", rule: "산성(신맛, 푸른 리트머스→붉게) vs 염기성(미끌거림, 붉은 리트머스→푸르게)", trap: "리트머스 색 변화 방향 반대 주의!", ex: "식초·레몬즙(산) / 비눗물(염기)" },
+            { code: "[사-1]", subject: "사회/역사", title: "고조선과 삼국시대 기초", rule: "고조선(단군왕검, 8조법) → 고구려·백제·신라 삼국 발전과 전성기 순서", trap: "백제(4C)→고구려(5C)→신라(6C)", ex: "백고신 전성기 순서!" }
+          ],
+          w2: [
+            { code: "[영-3]", subject: "영어", title: "Do / Does 의문문 기초", rule: "너/우리는 Do ~? / 그·그녀는 Does ~? (뒤에는 동사 원래 모양!)", trap: "Does he likes? (X) → like (O)", ex: "Do you like milk? / Yes, I do." },
+            { code: "[영-4]", subject: "영어", title: "[6학년 맛보기] 장래 희망 표현", rule: "I want to be a(n) + 직업. (나는 ~이 되고 싶다)", trap: "모음(a,e,i,o,u) 앞에는 an!", ex: "I want to be an artist." },
+            { code: "[수-4]", subject: "수학", title: "소수 × 소수", rule: "두 수의 소수점 아래 자릿수를 더한 만큼 오른쪽에서부터 점 찍기!", trap: "0.2 × 0.3 = 0.06 (0 빼먹지 않기!)", ex: "1.2 × 0.4 = 0.48" },
+            { code: "[수-5]", subject: "수학", title: "합동과 대칭 도형", rule: "선대칭(반 접어 겹침) vs 점대칭(180도 돌려 겹침)", trap: "정사각형은 선·점대칭 모두 해당", ex: "대응변·대응각 크기가 같음" },
+            { code: "[수-6]", subject: "수학", title: "[6학년 맛보기] 비와 비율", rule: "비 3:5 → 비율 3/5 = 0.6 = 60% (백분율은 ×100)", trap: "비교하는 양 ÷ 기준량 순서!", ex: "2명 : 4명 = 1/2 = 50%" },
+            { code: "[국-3]", subject: "국어", title: "시의 비유와 감각적 표현", rule: "시각·청각·촉각·미각·후각 느낌 살리기 + ~처럼/~같이(비유)", trap: "시인이 전하려는 분위기 파악", ex: "솜사탕 같은 구름(시각·비유)" },
+            { code: "[과-2]", subject: "과학", title: "날씨와 우리 생활", rule: "이슬·안개·구름(수증기 응결) / 바람(고기압→저기압)", trap: "낮에는 바다→육지(해풍)", ex: "아침 풀잎에 맺힌 이슬" },
+            { code: "[사-2]", subject: "사회/역사", title: "통일 신라와 발해", rule: "신라 삼국 통일(676) 이후 북쪽에는 고구려 계승한 발해 건국(남북국 시대)", trap: "발해 건국자 = 대조영", ex: "남쪽 통일신라 · 북쪽 발해" }
+          ]
+        },
+        vocab: {
+          w1: [
+            ["school [스쿨]", "학교"], ["friend [프렌드]", "친구"], ["happy [해피]", "행복한"],
+            ["apple [애플]", "사과"], ["milk [밀크]", "우유"], ["book [북]", "책"],
+            ["play [플레이]", "놀다, 하다"], ["like [라이크]", "좋아하다"], ["eat [이트]", "먹다"],
+            ["sleep [슬립]", "자다"]
+          ],
+          w2: [
+            ["teacher [티처]", "선생님"], ["doctor [닥터]", "의사"], ["artist [아티스트]", "예술가"],
+            ["weather [웨더]", "날씨"], ["sunny [써니]", "화창한"], ["cloud [클라우드]", "구름"],
+            ["wind [윈드]", "바람"], ["morning [모닝]", "아침"], ["today [투데이]", "오늘"],
+            ["future [퓨처]", "미래"]
+          ]
+        }
+      }
+    };
+
+    const ROUTINES_BY_TYPE = {
+      middle: {
+      weekday: [
+        { id: "w_en", time: "16:00~16:30", subject: "영어", task: "영단어 15개 암기·테스트 + 문법·독해" },
+        { id: "w_ko", time: "16:30~17:00", subject: "국어", task: "비문학 1지문 + 문학·문법" },
+        { id: "w_ma", time: "21:00~22:00", subject: "수학", task: "개념·예제 3개 + 기본 계산 + 2학년 맛보기" },
+        { id: "w_sc", time: "22:10~22:50", subject: "과학/사회", task: "핵심 정독 + 빈칸 + 확인 문제" },
+        { id: "w_qz", time: "22:50~23:00", subject: "일일 점검", task: "암기 빈칸 퀴즈 15문항 & 오답(△/★) 표시" }
+      ],
+      sat: [
+        { id: "s_en", time: "09:00~09:50", subject: "영어", task: "주간 영단어 복습 + 문법·독해" },
+        { id: "s_ma", time: "10:00~11:00", subject: "수학", task: "주간 계산 총정리 + 2학년 맛보기" },
+        { id: "s_ko", time: "11:10~12:00", subject: "국어", task: "비문학 독해 + 요약 + 품사 복습" },
+        { id: "s_sc", time: "14:00~14:50", subject: "과학·사회", task: "핵심 개념·역사 예습 복습" },
+        { id: "s_rv", time: "15:00~15:30", subject: "오답 복습", task: "평일 누적 △/★ 표시 문항 재풀이" }
+      ],
+      sun: [
+        { id: "u_mk", time: "10:00~11:00", subject: "미니 모의", task: "국·영·수 주간 실전 점검 22문항" },
+        { id: "u_ex", time: "11:10~12:00", subject: "탐구 평가", task: "과학 10 + 사회·역사 10 (총 20문항)" },
+        { id: "u_cl", time: "14:30~15:30", subject: "오답 클리닉", task: "채점 후 △/★ 표시 및 오답 전 문항 재풀이" },
+        { id: "u_fn", time: "15:40~16:50", subject: "보충·결산", task: "취약 과목 보충 + 주간 성취도 점수 기록" }
+      ]
+      },
+      elem: {
+        weekday: [
+          { id: "e_en", time: "16:00~16:25", subject: "영어 기초", task: "영단어 10개 + 기초 문법·짧은 독해" },
+          { id: "e_ko", time: "16:25~16:50", subject: "국어 기초", task: "비문학 1지문 + 시 감상·문장 호응" },
+          { id: "e_ma", time: "17:00~17:40", subject: "수학 집중", task: "개념·예제 3개 + 기본 계산 + 6학년 맛보기" },
+          { id: "e_sc", time: "17:40~18:00", subject: "과학/사회", task: "정독·흐름도 + 확인 8문항" },
+          { id: "e_qz", time: "18:00~18:10", subject: "일일 점검", task: "암기 빈칸 퀴즈 10문항 & 오답(△/★) 표시" }
+        ],
+        sat: [
+          { id: "es_en", time: "09:30~10:05", subject: "영어", task: "주간 영단어 복습 + 문장 쓰기" },
+          { id: "es_ma", time: "10:10~11:00", subject: "수학", task: "공식 점검 + 기본 유형 15문항" },
+          { id: "es_ko", time: "11:05~11:40", subject: "국어", task: "비문학 1지문 + 3줄 일기" },
+          { id: "es_sc", time: "14:00~14:40", subject: "사회·과학", task: "연표 + OX 10문항" },
+          { id: "es_rv", time: "14:40~15:00", subject: "오답 복습", task: "평일 누적 △/★ 오답 복습" }
+        ],
+        sun: [
+          { id: "eu_mk", time: "10:00~10:45", subject: "진단·모의", task: "주간 확인 평가 (12/20은 레벨 진단)" },
+          { id: "eu_ex", time: "10:50~11:30", subject: "탐구 평가", task: "과학·사회 15문항" },
+          { id: "eu_cl", time: "14:00~14:50", subject: "오답 클리닉", task: "채점 후 △/★ 오답 재풀이" },
+          { id: "eu_fn", time: "14:55~15:45", subject: "보충·독서", task: "취약 과목 보충 + 6학년 맛보기 + 자유 독서" }
+        ]
+      }
+    };
+
+    function getRoutines() {
+      return ROUTINES_BY_TYPE[state.student === "s3" ? "elem" : "middle"];
+    }
+
+    const VIDEO_LINKS = {
+      s1: {
+        "[영-1]": { label: "be동사 기초 (20분)", url: "https://www.youtube.com/watch?v=ycZAFaYZ57I" },
+        "[영-2]": { label: "일반동사 vs be동사 (3분)", url: "https://www.youtube.com/watch?v=vAa2J0F2k4o" },
+        "[영-3]": { label: "일반동사 vs be동사 (3분)", url: "https://www.youtube.com/watch?v=vAa2J0F2k4o" },
+        "[수-1]": { label: "정수와 유리수 기초 (12분)", url: "https://www.youtube.com/watch?v=-3pUTVDeqrM" },
+        "[수-2]": { label: "정수와 유리수 사칙연산 (12분)", url: "https://www.youtube.com/watch?v=1pgzak71gcs" },
+        "[수-3]": { label: "정수와 유리수 사칙연산 (12분)", url: "https://www.youtube.com/watch?v=1pgzak71gcs" },
+        "[수-4]": { label: "정수와 유리수 기초 (12분)", url: "https://www.youtube.com/watch?v=-3pUTVDeqrM" },
+        "[국-2]": { label: "국어 품사 정리 (14분)", url: "https://www.youtube.com/watch?v=x--nrOLcHmE" },
+        "[국-3]": { label: "국어 품사 정리 (14분)", url: "https://www.youtube.com/watch?v=x--nrOLcHmE" },
+        "[과-1]": { label: "기체 압력·보일·샤를 (13분)", url: "https://www.youtube.com/watch?v=9twyOqjiMVY" },
+        "[과-2]": { label: "보일·샤를 법칙 (13분)", url: "https://www.youtube.com/watch?v=9twyOqjiMVY" },
+        "[과-3]": { label: "보일·샤를 법칙 (13분)", url: "https://www.youtube.com/watch?v=9twyOqjiMVY" },
+        "[과-4]": { label: "중2 밀도 개념 (12분)", url: "https://www.youtube.com/watch?v=n7q1NehKzlg" },
+        "[역-1]": { label: "선사문화·고조선 (14분)", url: "https://www.youtube.com/watch?v=vNPZi1q7iLs" },
+        "[역-2]": { label: "구석기·신석기 (14분)", url: "https://www.youtube.com/watch?v=vNPZi1q7iLs" },
+        "[수-9]": { label: "일차방정식 풀이 (5분)", url: "https://www.youtube.com/watch?v=gBl_c4MW_dI" },
+        "[과-5]": { label: "상태 변화·열에너지 (8분)", url: "https://www.youtube.com/watch?v=7Df2m7aVE-0" },
+        "[과-6]": { label: "상태 변화·열에너지 (8분)", url: "https://www.youtube.com/watch?v=7Df2m7aVE-0" },
+        "[역-3]": { label: "고조선·여러 나라 (24분)", url: "https://www.youtube.com/watch?v=zmy8hcgU1j8" }
+      },
+      s2: {
+        "[영-1]": { label: "일반동사 vs be동사 (3분)", url: "https://www.youtube.com/watch?v=vAa2J0F2k4o" },
+        "[영-2]": { label: "일반동사 과거시제 (3분)", url: "https://www.youtube.com/watch?v=rK4hSxLEXPY" },
+        "[영-3]": { label: "불규칙 동사 변화 (3분)", url: "https://www.youtube.com/watch?v=vr9yXeLHmxo" },
+        "[수-1]": { label: "정수와 유리수 혼합계산 (12분)", url: "https://www.youtube.com/watch?v=1pgzak71gcs" },
+        "[수-2]": { label: "정수와 유리수 기초 (12분)", url: "https://www.youtube.com/watch?v=-3pUTVDeqrM" },
+        "[수-3]": { label: "정수와 유리수 사칙연산 (12분)", url: "https://www.youtube.com/watch?v=1pgzak71gcs" },
+        "[국-2]": { label: "국어 품사 정리 (14분)", url: "https://www.youtube.com/watch?v=x--nrOLcHmE" },
+        "[국-3]": { label: "국어 품사 정리 (14분)", url: "https://www.youtube.com/watch?v=x--nrOLcHmE" },
+        "[과-1]": { label: "기체 압력·보일·샤를 (13분)", url: "https://www.youtube.com/watch?v=9twyOqjiMVY" },
+        "[과-2]": { label: "보일·샤를 법칙 (13분)", url: "https://www.youtube.com/watch?v=9twyOqjiMVY" },
+        "[과-3]": { label: "중2 밀도 개념 (12분)", url: "https://www.youtube.com/watch?v=n7q1NehKzlg" },
+        "[역-1]": { label: "선사문화·고조선 (14분)", url: "https://www.youtube.com/watch?v=vNPZi1q7iLs" },
+        "[역-2]": { label: "구석기·신석기 (14분)", url: "https://www.youtube.com/watch?v=vNPZi1q7iLs" },
+        "[수-7]": { label: "일차방정식 풀이 (5분)", url: "https://www.youtube.com/watch?v=gBl_c4MW_dI" },
+        "[과-4]": { label: "상태 변화·열에너지 (8분)", url: "https://www.youtube.com/watch?v=7Df2m7aVE-0" },
+        "[과-5]": { label: "상태 변화·열에너지 (8분)", url: "https://www.youtube.com/watch?v=7Df2m7aVE-0" },
+        "[역-3]": { label: "청동기·고조선 (14분)", url: "https://www.youtube.com/watch?v=vNPZi1q7iLs" },
+        "[역-4]": { label: "석기~여러 나라 통합 (24분)", url: "https://www.youtube.com/watch?v=zmy8hcgU1j8" }
+      },
+      s3: {
+        "[영-1]": { label: "be동사 기초 (20분)", url: "https://www.youtube.com/watch?v=ycZAFaYZ57I" },
+        "[영-2]": { label: "일반동사 vs be동사 (3분)", url: "https://www.youtube.com/watch?v=vAa2J0F2k4o" },
+        "[수-1]": { label: "5-2 소수의 곱셈 (5분)", url: "https://www.youtube.com/watch?v=Nss2y993kNo" },
+        "[수-4]": { label: "5-2 소수의 곱셈 정리 (7분)", url: "https://www.youtube.com/watch?v=iAG5VkKY4b8" },
+        "[과-1]": { label: "5-2 산과 염기 (6분)", url: "https://www.youtube.com/watch?v=Bgbxk5y8HKI" },
+        "[사-1]": { label: "삼국의 전성기 노래 (1분)", url: "https://www.youtube.com/watch?v=_4cHrO-QMNQ" },
+        "[사-2]": { label: "삼국·발해 통합 정리", url: "https://www.youtube.com/watch?v=2afxlp6aNk0" }
+      }
+    };
+
+    const SUBJECTS = ["전체", "영어", "수학", "국어", "과학", "사회/역사"];
+
+    const STORAGE_KEY = "seogyeong_s3_study_helper_v1";
+    const LOCKED_STUDENT = "s3";
+
+    function loadState() {
+      const defaults = {
+        student: LOCKED_STUDENT,
+        tab: "summary",
+        week: "w1",
+        subject: "전체",
+        search: "",
+        routine: "weekday",
+        errType: "star",
+        vocabOpen: false,
+        checks: {
+          s1: { weekday: {}, sat: {}, sun: {} },
+          s2: { weekday: {}, sat: {}, sun: {} },
+          s3: { weekday: {}, sat: {}, sun: {} }
+        },
+        errors: {
+          s1: [],
+          s2: [],
+          s3: []
+        },
+        notes: {
+          s1: "",
+          s2: "",
+          s3: ""
+        },
+        timelines: {
+          s1: [],
+          s2: [],
+          s3: []
+        }
+      };
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return defaults;
+        const parsed = JSON.parse(raw);
+        return {
+          ...defaults,
+          ...parsed,
+          checks: {
+            s1: { weekday: {}, sat: {}, sun: {}, ...(parsed.checks?.s1 || {}) },
+            s2: { weekday: {}, sat: {}, sun: {}, ...(parsed.checks?.s2 || {}) },
+            s3: { weekday: {}, sat: {}, sun: {}, ...(parsed.checks?.s3 || {}) }
+          },
+          errors: {
+            s1: Array.isArray(parsed.errors?.s1) ? parsed.errors.s1 : [],
+            s2: Array.isArray(parsed.errors?.s2) ? parsed.errors.s2 : [],
+            s3: Array.isArray(parsed.errors?.s3) ? parsed.errors.s3 : []
+          },
+          notes: {
+            s1: parsed.notes?.s1 || "",
+            s2: parsed.notes?.s2 || "",
+            s3: parsed.notes?.s3 || ""
+          },
+          timelines: {
+            s1: Array.isArray(parsed.timelines?.s1) ? parsed.timelines.s1 : [],
+            s2: Array.isArray(parsed.timelines?.s2) ? parsed.timelines.s2 : [],
+            s3: Array.isArray(parsed.timelines?.s3) ? parsed.timelines.s3 : []
+          }
+        };
+      } catch (e) {
+        return defaults;
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        if (window.StudyCore) window.StudyCore.queueSync();
+      } catch (e) {
+        // Ignore storage errors in restricted environments
+      }
+    }
+
+    const state = loadState();
+    let toastTimer = null;
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("opacity-0", "translate-y-1");
+      el.classList.add("opacity-100", "translate-y-0");
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.remove("opacity-100", "translate-y-0");
+        el.classList.add("opacity-0", "translate-y-1");
+      }, 2000);
+    }
+
+    function copyText(text, successMsg) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => {
+          showToast(successMsg);
+        }).catch(() => {
+          fallbackCopy(text, successMsg);
+        });
+      } else {
+        fallbackCopy(text, successMsg);
+      }
+    }
+
+    function fallbackCopy(text, successMsg) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.left = "-9999px";
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      try {
+        document.execCommand("copy");
+        showToast(successMsg);
+      } catch (e) {
+        showToast("복사에 실패했습니다. 길게 눌러 복사해 주세요.");
+      }
+      document.body.removeChild(ta);
+    }
+
+    function getTodayString() {
+      const d = new Date();
+      const days = ["일", "월", "화", "수", "목", "금", "토"];
+      return `${d.getMonth() + 1}/${d.getDate()}(${days[d.getDay()]})`;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function getAllCodesForStudent(studentKey) {
+      const s = DATA[studentKey].summaries;
+      return [...s.w1, ...s.w2];
+    }
+
+    function populateCodeSelects() {
+      const items = getAllCodesForStudent(state.student);
+      const errSel = document.getElementById("err-code");
+      const tutorSel = document.getElementById("tutor-code");
+      const prevErr = errSel.value;
+      const prevTutor = tutorSel.value;
+
+      const optionsHtml = items.map(it =>
+        `<option value="${escapeHtml(it.code)}">${escapeHtml(it.code)} ${escapeHtml(it.subject)} · ${escapeHtml(it.title)}</option>`
+      ).join("");
+
+      errSel.innerHTML = optionsHtml;
+      tutorSel.innerHTML = optionsHtml;
+
+      if (items.some(i => i.code === prevErr)) errSel.value = prevErr;
+      if (items.some(i => i.code === prevTutor)) tutorSel.value = prevTutor;
+    }
+
+    function applyTheme() {
+      const cur = DATA[state.student];
+      const header = document.getElementById("app-header");
+      header.className = `sticky top-0 z-30 ${cur.theme.headerBg} text-white px-4 pt-3 pb-3 shadow-md transition-colors duration-200`;
+      document.getElementById("theme-color-meta").setAttribute("content", cur.theme.metaColor);
+      document.getElementById("student-level-text").textContent = cur.levelSummary;
+      document.getElementById("today-date-label").textContent = getTodayString();
+
+      document.getElementById("header-school-label").textContent = cur.school;
+      document.getElementById("opt-next-label").textContent = `${cur.nextGrade} 연계 포인트도 짧게 덧붙여 달라고 요청`;
+      document.getElementById("routine-weekday").textContent = state.student === "s3" ? "평일 (2h)" : "평일 (3h)";
+      document.getElementById("routine-sat").textContent = state.student === "s3" ? "토요일 (3h)" : "토요일 (4h)";
+      document.getElementById("routine-sun").textContent = state.student === "s3" ? "일요일 (3h)" : "일요일 (4h)";
+
+      // Dedicated app locked to s3
+
+      document.getElementById("btn-add-error").className = `px-3.5 py-2 text-xs font-bold text-white ${cur.theme.accentBg} rounded-lg shrink-0 active:scale-95 transition`;
+      document.getElementById("btn-copy-prompt").className = `w-full py-3 text-sm font-bold text-white ${cur.theme.accentBg} rounded-xl shadow-sm active:scale-[0.98] transition flex items-center justify-center gap-2`;
+      document.getElementById("progress-label").className = `text-sm font-extrabold ${cur.theme.accentText}`;
+      document.getElementById("progress-bar").className = `h-full ${cur.theme.barBg} rounded-full transition-all duration-300`;
+      document.getElementById("share-stat-rate").className = `text-lg font-extrabold ${cur.theme.accentText} mt-0.5`;
+
+      document.querySelectorAll(".nav-btn").forEach(btn => {
+        const isActive = btn.dataset.tab === state.tab;
+        btn.className = `nav-btn flex flex-col items-center justify-center gap-0.5 text-[11px] transition-colors ${isActive ? cur.theme.tabActive + " tab-active" : "text-slate-400 hover:text-slate-600"}`;
+      });
+    }
+
+    function renderTabs() {
+      ["summary", "checklist", "tutor", "share"].forEach(t => {
+        const el = document.getElementById(`tab-${t}`);
+        if (t === state.tab) el.classList.remove("hidden");
+        else el.classList.add("hidden");
+      });
+    }
+
+    function renderSummary() {
+      const cur = DATA[state.student];
+      const w1 = document.getElementById("week-w1");
+      const w2 = document.getElementById("week-w2");
+      w1.className = `py-2 text-xs font-bold rounded-lg transition-all ${state.week === "w1" ? cur.theme.chipActive : "text-slate-500 hover:bg-slate-50"}`;
+      w2.className = `py-2 text-xs font-bold rounded-lg transition-all ${state.week === "w2" ? cur.theme.chipActive : "text-slate-500 hover:bg-slate-50"}`;
+
+      const chipsEl = document.getElementById("subject-chips");
+      chipsEl.innerHTML = SUBJECTS.map(sub => {
+        const active = state.subject === sub;
+        return `<button type="button" data-subject="${escapeHtml(sub)}" class="subject-chip shrink-0 px-3 py-1.5 text-xs font-semibold rounded-full border transition-all ${active ? cur.theme.chipActive : "bg-white text-slate-600 border-slate-200"}">${escapeHtml(sub)}</button>`;
+      }).join("");
+
+      chipsEl.querySelectorAll(".subject-chip").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.subject = btn.dataset.subject;
+          saveState();
+          renderSummary();
+        });
+      });
+
+      const searchInput = document.getElementById("summary-search");
+      const clearBtn = document.getElementById("clear-search");
+      if (state.search.trim()) clearBtn.classList.remove("hidden");
+      else clearBtn.classList.add("hidden");
+
+      const q = state.search.trim().toLowerCase();
+      const list = cur.summaries[state.week].filter(item => {
+        const matchSub = state.subject === "전체" || item.subject === state.subject;
+        if (!matchSub) return false;
+        if (!q) return true;
+        return (
+          item.code.toLowerCase().includes(q) ||
+          item.subject.toLowerCase().includes(q) ||
+          item.title.toLowerCase().includes(q) ||
+          item.rule.toLowerCase().includes(q) ||
+          item.trap.toLowerCase().includes(q) ||
+          item.ex.toLowerCase().includes(q)
+        );
+      });
+
+      document.getElementById("summary-count").textContent = `총 ${list.length}개 핵심 개념`;
+
+      const listEl = document.getElementById("summary-list");
+      if (list.length === 0) {
+        listEl.innerHTML = `<div class="bg-white rounded-xl border border-slate-200 p-6 text-center text-xs text-slate-500">검색 결과가 없습니다. 다른 코드나 단어로 찾아보세요.</div>`;
+      } else {
+        listEl.innerHTML = list.map(item => `
+          <article class="bg-white rounded-xl border border-slate-200 p-3.5 space-y-2 shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-[11px] font-extrabold px-2 py-0.5 rounded border ${cur.theme.accentLight}">${escapeHtml(item.code)}</span>
+                <span class="text-[11px] font-semibold text-slate-500">${escapeHtml(item.subject)}</span>
+              </div>
+              <button type="button" data-ask-code="${escapeHtml(item.code)}" class="ask-code-btn shrink-0 text-[11px] font-bold px-2 py-1 rounded-md bg-amber-50 text-amber-800 border border-amber-200 active:scale-95 transition">★ 질문하기</button>
+            </div>
+            <h3 class="text-sm font-bold text-slate-900">${escapeHtml(item.title)}</h3>
+            <p class="text-xs text-slate-700 leading-relaxed">${escapeHtml(item.rule)}</p>
+            <div class="text-[11px] bg-slate-50 rounded-lg px-2.5 py-2 space-y-1 border border-slate-100">
+              <div class="text-rose-700 font-semibold">⚠ 주의: ${escapeHtml(item.trap)}</div>
+              <div class="text-slate-600"><span class="font-semibold">예시:</span> ${escapeHtml(item.ex)}</div>
+            </div>
+            ${VIDEO_LINKS[state.student]?.[item.code] ? `
+              <a href="${escapeHtml(VIDEO_LINKS[state.student][item.code].url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-[11px] font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg px-2.5 py-1.5 transition">
+                <span>▶ 추천 강의: ${escapeHtml(VIDEO_LINKS[state.student][item.code].label)}</span>
+              </a>
+            ` : ""}
+          </article>
+        `).join("");
+
+        listEl.querySelectorAll(".ask-code-btn").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const code = btn.dataset.askCode;
+            state.tab = "tutor";
+            saveState();
+            renderTabs();
+            applyTheme();
+            populateCodeSelects();
+            document.getElementById("tutor-code").value = code;
+            renderTutor();
+            window.scrollTo({ top: 0, behavior: "smooth" });
+            showToast(`${code} 코드가 질문 도우미에 연결되었습니다.`);
+          });
+        });
+      }
+
+      const vCount = cur.vocab[state.week].length;
+      document.getElementById("vocab-title").textContent = state.week === "w1" ? `이번 주 필수 영단어 ${vCount}개` : `다음 주 필수 영단어 ${vCount}개`;
+      const vocabPanel = document.getElementById("vocab-panel");
+      const vocabArrow = document.getElementById("vocab-arrow");
+      if (state.vocabOpen) {
+        vocabPanel.classList.remove("hidden");
+        vocabArrow.classList.add("rotate-180");
+      } else {
+        vocabPanel.classList.add("hidden");
+        vocabArrow.classList.remove("rotate-180");
+      }
+
+      document.getElementById("vocab-grid").innerHTML = cur.vocab[state.week].map(([en, ko]) => `
+        <div class="flex items-center justify-between bg-white px-2.5 py-1.5 rounded-lg border border-slate-100">
+          <span class="font-bold text-slate-800">${escapeHtml(en)}</span>
+          <span class="text-slate-600">${escapeHtml(ko)}</span>
+        </div>
+      `).join("");
+    }
+
+    function renderChecklist() {
+      const cur = DATA[state.student];
+      ["weekday", "sat", "sun"].forEach(r => {
+        const btn = document.getElementById(`routine-${r}`);
+        btn.className = `py-2 text-xs font-bold rounded-lg transition-all ${state.routine === r ? cur.theme.chipActive : "text-slate-500 hover:bg-slate-50"}`;
+      });
+
+      const tasks = getRoutines()[state.routine];
+      const checkMap = state.checks[state.student][state.routine] || {};
+      const doneCount = tasks.filter(t => checkMap[t.id]).length;
+      const pct = tasks.length ? Math.round((doneCount / tasks.length) * 100) : 0;
+
+      document.getElementById("progress-label").textContent = `${doneCount}/${tasks.length} (${pct}%)`;
+      document.getElementById("progress-bar").style.width = `${pct}%`;
+
+      const container = document.getElementById("checklist-items");
+      container.innerHTML = tasks.map(t => {
+        const checked = !!checkMap[t.id];
+        return `
+          <label class="flex items-start gap-2.5 p-2.5 rounded-lg border cursor-pointer transition-colors ${checked ? "bg-slate-50 border-slate-200 opacity-75" : "bg-white border-slate-200 hover:bg-slate-50"}">
+            <input type="checkbox" data-task-id="${escapeHtml(t.id)}" ${checked ? "checked" : ""} class="task-cb mt-0.5 w-4 h-4 rounded shrink-0" />
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-1.5">
+                <span class="text-[11px] font-bold ${cur.theme.accentText}">${escapeHtml(t.time)}</span>
+                <span class="text-xs font-bold text-slate-800 ${checked ? "line-through" : ""}">${escapeHtml(t.subject)}</span>
+              </div>
+              <p class="text-[11px] text-slate-500 mt-0.5">${escapeHtml(t.task)}</p>
+            </div>
+          </label>
+        `;
+      }).join("");
+
+      container.querySelectorAll(".task-cb").forEach(cb => {
+        cb.addEventListener("change", () => {
+          const id = cb.dataset.taskId;
+          state.checks[state.student][state.routine][id] = cb.checked;
+          saveState();
+          renderChecklist();
+          renderShare();
+        });
+      });
+
+      const triBtn = document.getElementById("err-type-tri");
+      const starBtn = document.getElementById("err-type-star");
+      if (state.errType === "tri") {
+        triBtn.className = "text-xs font-bold rounded-md py-1.5 bg-sky-600 text-white shadow-sm transition-all";
+        starBtn.className = "text-xs font-bold rounded-md py-1.5 text-slate-500 transition-all";
+      } else {
+        triBtn.className = "text-xs font-bold rounded-md py-1.5 text-slate-500 transition-all";
+        starBtn.className = "text-xs font-bold rounded-md py-1.5 bg-amber-500 text-white shadow-sm transition-all";
+      }
+
+      const tls = state.timelines[state.student] || [];
+      document.getElementById("timeline-count").textContent = `${tls.length}건 기록`;
+      const tlListEl = document.getElementById("timeline-list");
+      if (tls.length === 0) {
+        tlListEl.innerHTML = `<div class="text-center py-3 text-xs text-slate-400 bg-slate-50 rounded-lg border border-dashed border-slate-200">공부한 시간대를 저장하면 하루 타임라인이 쌓입니다.</div>`;
+      } else {
+        tlListEl.innerHTML = `<div class="space-y-1.5 border-l-2 border-slate-200 pl-3 ml-1">` + tls.map(t => `
+          <div class="flex items-center justify-between gap-2 text-xs bg-slate-50 px-2.5 py-1.5 rounded-lg">
+            <span><strong class="${cur.theme.accentText}">${escapeHtml(t.subject)}</strong> · <span class="font-mono text-slate-600">${escapeHtml(t.start)} ~ ${escapeHtml(t.end)}</span></span>
+            <button type="button" data-del-tl="${escapeHtml(t.id)}" class="del-tl-btn text-slate-400 hover:text-rose-600 px-1">✕</button>
+          </div>
+        `).join("") + `</div>`;
+        tlListEl.querySelectorAll(".del-tl-btn").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const id = btn.dataset.delTl;
+            state.timelines[state.student] = (state.timelines[state.student] || []).filter(x => x.id !== id);
+            saveState();
+            renderChecklist();
+          });
+        });
+      }
+
+      const errs = state.errors[state.student];
+      const unresolved = errs.filter(e => !e.resolved).length;
+      document.getElementById("error-badge").textContent = `미해결 ${unresolved}개`;
+
+      const errListEl = document.getElementById("error-list");
+      if (errs.length === 0) {
+        errListEl.innerHTML = `<div class="text-center py-4 text-xs text-slate-400 bg-slate-50 rounded-lg border border-dashed border-slate-200">아직 기록된 오답이 없습니다.</div>`;
+      } else {
+        errListEl.innerHTML = errs.map(e => `
+          <div class="flex items-start justify-between gap-2 p-2.5 rounded-lg border ${e.resolved ? "bg-slate-50 border-slate-200 opacity-65" : "bg-white border-slate-200"}">
+            <button type="button" data-toggle-err="${escapeHtml(e.id)}" class="toggle-err-btn flex-1 text-left flex items-start gap-2 min-w-0">
+              <span class="shrink-0 text-xs font-extrabold px-1.5 py-0.5 rounded ${e.type === "star" ? "bg-amber-100 text-amber-800" : "bg-sky-100 text-sky-800"}">${e.type === "star" ? "★" : "△"}</span>
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-slate-800 ${e.resolved ? "line-through" : ""}">${escapeHtml(e.code)} ${e.resolved ? "(해결됨)" : ""}</div>
+                <div class="text-[11px] text-slate-600 break-words">${escapeHtml(e.memo || "메모 없음")}</div>
+              </div>
+            </button>
+            <button type="button" data-del-err="${escapeHtml(e.id)}" class="del-err-btn shrink-0 text-slate-400 hover:text-rose-600 text-xs px-1.5 py-0.5" aria-label="삭제">✕</button>
+          </div>
+        `).join("");
+
+        errListEl.querySelectorAll(".toggle-err-btn").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const id = btn.dataset.toggleErr;
+            const target = state.errors[state.student].find(x => x.id === id);
+            if (target) target.resolved = !target.resolved;
+            saveState();
+            renderChecklist();
+            renderShare();
+          });
+        });
+        errListEl.querySelectorAll(".del-err-btn").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const id = btn.dataset.delErr;
+            state.errors[state.student] = state.errors[state.student].filter(x => x.id !== id);
+            saveState();
+            renderChecklist();
+            renderShare();
+          });
+        });
+      }
+    }
+
+    function buildTutorPrompt() {
+      const cur = DATA[state.student];
+      const code = document.getElementById("tutor-code").value || "[수-1]";
+      const found = getAllCodesForStudent(state.student).find(i => i.code === code);
+      const userQ = document.getElementById("tutor-question").value.trim();
+      const optHint = document.getElementById("opt-hint").checked;
+      const optQuiz = document.getElementById("opt-quiz").checked;
+      const optNext = document.getElementById("opt-next").checked;
+
+      const lines = [
+        `너는 ${cur.school.split(" · ")[0]} ${cur.name}의 친절한 개인 과외 선생님이야.`,
+        `이 학생은 ${cur.tutorPersona}`,
+        `오늘 질문할 요점 정리 코드는 ${code}${found ? ` (${found.subject}: ${found.title})` : ""}야.`,
+        userQ ? `궁금한 점: ${userQ}` : `궁금한 점: 첨부한 문제 사진의 풀이 과정을 이해하기 쉽게 설명해 줘.`,
+        "",
+        "답변 규칙:"
+      ];
+      let n = 1;
+      if (optHint) {
+        lines.push(`${n++}. 정답을 바로 알려주지 말고, 쉬운 힌트와 단계별 개념부터 한 줄씩 설명해 줘.`);
+      } else {
+        lines.push(`${n++}. 중학생 눈높이의 쉬운 말로 한 줄씩 단계별로 풀이해 줘.`);
+      }
+      if (optNext) {
+        lines.push(`${n++}. ${cur.nextGrade} 연계 포인트나 자주 틀리는 함정도 짧게 덧붙여 줘.`);
+      }
+      if (optQuiz) {
+        lines.push(`${n++}. 설명 끝에 스스로 확인해 볼 수 있는 비슷한 아주 쉬운 문제 1개만 내 줘.`);
+      }
+      return lines.join("\n");
+    }
+
+    function renderTutor() {
+      document.getElementById("tutor-preview").textContent = buildTutorPrompt();
+    }
+
+    function buildShareReport() {
+      const cur = DATA[state.student];
+      const tasks = getRoutines()[state.routine];
+      const checkMap = state.checks[state.student][state.routine] || {};
+      const done = tasks.filter(t => checkMap[t.id]);
+      const left = tasks.filter(t => !checkMap[t.id]);
+      const pct = tasks.length ? Math.round((done.length / tasks.length) * 100) : 0;
+
+      const errs = state.errors[state.student].filter(e => !e.resolved);
+      const triErrs = errs.filter(e => e.type === "tri");
+      const starErrs = errs.filter(e => e.type === "star");
+      const note = state.notes[state.student].trim();
+
+      const routineName = state.student === "s3" ? (state.routine === "weekday" ? "평일(2h)" : state.routine === "sat" ? "토요일(3h)" : "일요일(3h)") : (state.routine === "weekday" ? "평일(3h)" : state.routine === "sat" ? "토요일(4h)" : "일요일(4h)");
+      const lines = [
+        `[${getTodayString()} ${state.student === "s3" ? "서경초5" : "반월중1"} ${cur.name} 학습 보고]`,
+        `• 루틴: ${routineName}`,
+        `• 완료율: ${done.length}/${tasks.length} (${pct}%)`,
+        `• 완료: ${done.length ? done.map(t => t.subject).join(", ") : "없음"}`
+      ];
+      if (left.length) {
+        lines.push(`• 남은 항목: ${left.map(t => t.subject).join(", ")}`);
+      }
+      lines.push(`• 미해결 오답: △ 실수 ${triErrs.length}개 / ★ 개념 ${starErrs.length}개`);
+      if (starErrs.length) {
+        lines.push(`  - ★ 집중 확인: ${starErrs.map(e => `${e.code}${e.memo ? `(${e.memo})` : ""}`).join(", ")}`);
+      }
+      if (triErrs.length) {
+        lines.push(`  - △ 실수 확인: ${triErrs.map(e => `${e.code}${e.memo ? `(${e.memo})` : ""}`).join(", ")}`);
+      }
+      if (note) {
+        lines.push(`• 한마디: ${note}`);
+      }
+      return { text: lines.join("\n"), pct, triCount: triErrs.length, starCount: starErrs.length };
+    }
+
+    function renderShare() {
+      const report = buildShareReport();
+      document.getElementById("share-stat-rate").textContent = `${report.pct}%`;
+      document.getElementById("share-stat-tri").textContent = report.triCount;
+      document.getElementById("share-stat-star").textContent = report.starCount;
+      document.getElementById("share-preview").textContent = report.text;
+      document.getElementById("share-note").value = state.notes[state.student] || "";
+    }
+
+    function renderAll() {
+      applyTheme();
+      renderTabs();
+      populateCodeSelects();
+      renderSummary();
+      renderChecklist();
+      renderTutor();
+      renderShare();
+    }
+
+    // Event Bindings
+    // Dedicated app: student switcher removed (locked to s3)
+
+    document.querySelectorAll(".nav-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.tab = btn.dataset.tab;
+        saveState();
+        applyTheme();
+        renderTabs();
+        if (state.tab === "tutor") renderTutor();
+        if (state.tab === "share") renderShare();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+    });
+
+    document.getElementById("week-w1").addEventListener("click", () => {
+      state.week = "w1";
+      saveState();
+      renderSummary();
+    });
+    document.getElementById("week-w2").addEventListener("click", () => {
+      state.week = "w2";
+      saveState();
+      renderSummary();
+    });
+
+    document.getElementById("summary-search").addEventListener("input", e => {
+      state.search = e.target.value;
+      saveState();
+      renderSummary();
+    });
+    document.getElementById("clear-search").addEventListener("click", () => {
+      state.search = "";
+      document.getElementById("summary-search").value = "";
+      saveState();
+      renderSummary();
+    });
+
+    document.getElementById("vocab-toggle").addEventListener("click", () => {
+      state.vocabOpen = !state.vocabOpen;
+      saveState();
+      renderSummary();
+    });
+
+    ["weekday", "sat", "sun"].forEach(r => {
+      document.getElementById(`routine-${r}`).addEventListener("click", () => {
+        state.routine = r;
+        saveState();
+        renderChecklist();
+        renderShare();
+      });
+    });
+
+    document.getElementById("err-type-tri").addEventListener("click", () => {
+      state.errType = "tri";
+      saveState();
+      renderChecklist();
+    });
+    document.getElementById("err-type-star").addEventListener("click", () => {
+      state.errType = "star";
+      saveState();
+      renderChecklist();
+    });
+
+    document.getElementById("btn-add-error").addEventListener("click", () => {
+      const code = document.getElementById("err-code").value;
+      const memo = document.getElementById("err-memo").value.trim();
+      state.errors[state.student].unshift({
+        id: "err_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
+        code,
+        type: state.errType,
+        memo,
+        resolved: false
+      });
+      document.getElementById("err-memo").value = "";
+      saveState();
+      renderChecklist();
+      renderShare();
+      showToast(`${code} 오답이 기록되었습니다.`);
+    });
+
+    ["tutor-code", "tutor-question", "opt-hint", "opt-quiz", "opt-next"].forEach(id => {
+      const ev = id === "tutor-question" ? "input" : "change";
+      document.getElementById(id).addEventListener(ev, renderTutor);
+    });
+
+    document.getElementById("btn-copy-prompt").addEventListener("click", () => {
+      copyText(buildTutorPrompt(), "질문 문장이 복사되었습니다! 제미나이 앱에 붙여 넣으세요.");
+    });
+
+    document.getElementById("share-note").addEventListener("input", e => {
+      state.notes[state.student] = e.target.value;
+      saveState();
+      renderShare();
+    });
+
+    document.getElementById("btn-copy-share").addEventListener("click", () => {
+      copyText(buildShareReport().text, "카톡·문자용 리포트가 복사되었습니다!");
+    });
+
+    document.getElementById("btn-open-reset").addEventListener("click", () => {
+      document.getElementById("reset-modal").classList.remove("hidden");
+    });
+    document.getElementById("btn-cancel-reset").addEventListener("click", () => {
+      document.getElementById("reset-modal").classList.add("hidden");
+    });
+    document.getElementById("btn-confirm-reset").addEventListener("click", () => {
+      state.checks[state.student][state.routine] = {};
+      saveState();
+      document.getElementById("reset-modal").classList.add("hidden");
+      renderChecklist();
+      renderShare();
+      showToast("체크리스트를 초기화했습니다.");
+    });
+
+    function getNowHHMM() {
+      const d = new Date();
+      return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+    }
+
+    function getISODate() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
+
+    document.getElementById("btn-tl-now").addEventListener("click", () => {
+      const end = new Date();
+      const start = new Date(end.getTime() - 30 * 60000);
+      const fmt = dt => String(dt.getHours()).padStart(2, "0") + ":" + String(dt.getMinutes()).padStart(2, "0");
+      document.getElementById("tl-start").value = fmt(start);
+      document.getElementById("tl-end").value = fmt(end);
+      const subject = document.getElementById("tl-subject").value;
+      state.timelines[state.student].unshift({
+        id: "tl_" + Date.now(),
+        subject,
+        start: fmt(start),
+        end: fmt(end),
+        status: "완료"
+      });
+      saveState();
+      renderChecklist();
+      showToast(`${subject} 타임라인(${fmt(start)}~${fmt(end)})을 저장했습니다.`);
+    });
+
+    document.getElementById("btn-tl-add").addEventListener("click", () => {
+      const subject = document.getElementById("tl-subject").value;
+      const start = document.getElementById("tl-start").value || getNowHHMM();
+      const end = document.getElementById("tl-end").value || getNowHHMM();
+      state.timelines[state.student].unshift({
+        id: "tl_" + Date.now(),
+        subject,
+        start,
+        end,
+        status: "완료"
+      });
+      saveState();
+      renderChecklist();
+      showToast(`${subject} 타임라인이 저장되었습니다.`);
+    });
+
+    // 부모용 동기화/복사 데이터 (형식: study_sync_v1, 기존 필드 유지)
+    function buildSyncPayload() {
+      const tasks = getRoutines()[state.routine];
+      const checkMap = state.checks[state.student][state.routine] || {};
+      const doneCount = tasks.filter(t => checkMap[t.id]).length;
+      const pct = tasks.length ? Math.round((doneCount / tasks.length) * 100) : 0;
+      const routineName = state.student === "s3"
+        ? (state.routine === "weekday" ? "평일(2h)" : state.routine === "sat" ? "토요일(3h)" : "일요일(3h)")
+        : (state.routine === "weekday" ? "평일(3h)" : state.routine === "sat" ? "토요일(4h)" : "일요일(4h)");
+      return {
+        type: "study_sync_v1",
+        student: state.student,
+        date: getISODate(),
+        routineName,
+        completionPct: pct,
+        timeline: state.timelines[state.student] || [],
+        errors: (state.errors[state.student] || []).map(e => ({ code: e.code, type: e.type, memo: e.memo, resolved: !!e.resolved })),
+        note: (state.notes[state.student] || "").trim()
+      };
+    }
+
+    document.getElementById("btn-copy-parent-json").addEventListener("click", () => {
+      copyText(JSON.stringify(buildSyncPayload()), "부모앱용 데이터 코드가 복사되었습니다!");
+    });
+
+    // Init
+    document.getElementById("summary-search").value = state.search;
+    renderAll();
+  </script>
+</body>
+</html>

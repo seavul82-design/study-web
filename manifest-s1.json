@@ -1,0 +1,23 @@
+{
+  "name": "학생 1 맞춤 학습 도우미",
+  "short_name": "학생1",
+  "start_url": "./학생1_반월중1_맞춤학습도우미.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f1f5f9",
+  "theme_color": "#0f172a",
+  "lang": "ko",
+  "icons": [
+    {
+      "src": "icons/s1-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/s1-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

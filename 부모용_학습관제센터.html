@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="부모용 학습관제" />
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="manifest" href="manifest-parent.json" />
+  <link rel="apple-touch-icon" href="icons/parent-180.png" />
+  <title>부모용 학습 관제 센터 (학생 1·2·3)</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    html, body {
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", "Inter", sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .toast-anim { transition: opacity 0.2s ease, transform 0.2s ease; }
+  </style>
+  <script src="config.js"></script>
+  <script>
+    window.STUDY_APP = {
+      storageKey: "parent_study_dashboard_v1",
+      mode: "parent",
+      backupName: "부모용_학습관제",
+      onRemote: function (records) { mergeRemoteRecords(records); }
+    };
+  </script>
+  <script src="shared/study-core.js"></script>
+</head>
+<body class="min-h-screen antialiased pb-12">
+  <!-- Header -->
+  <header class="sticky top-0 z-30 bg-slate-900 text-white shadow-md">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+      <div class="min-w-0">
+        <p class="text-[11px] text-slate-300 font-medium">화성 반월중 1학년 (학생 1·2) · 화성 서경초 5학년 (학생 3)</p>
+        <h1 class="text-base sm:text-lg font-extrabold truncate">부모용 학습 관제 센터</h1>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btn-open-import" type="button" class="px-3 py-1.5 text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white rounded-lg transition active:scale-95">
+          + 기록 가져오기
+        </button>
+        <button id="btn-load-sample" type="button" class="px-2.5 py-1.5 text-xs font-semibold bg-slate-700 hover:bg-slate-600 text-slate-100 rounded-lg transition">
+          샘플 체험
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-5xl mx-auto px-4 pt-4 space-y-4">
+    <!-- Filter Bar -->
+    <div class="flex flex-wrap items-center justify-between gap-2 bg-white p-2.5 rounded-xl border border-slate-200">
+      <div id="student-filter" class="flex gap-1.5 overflow-x-auto no-scrollbar">
+        <button type="button" data-filter="all" class="sf-btn px-3 py-1.5 text-xs font-bold rounded-lg transition">전체 보기</button>
+        <button type="button" data-filter="s1" class="sf-btn px-3 py-1.5 text-xs font-bold rounded-lg transition">학생 1 (중1)</button>
+        <button type="button" data-filter="s2" class="sf-btn px-3 py-1.5 text-xs font-bold rounded-lg transition">학생 2 (중1)</button>
+        <button type="button" data-filter="s3" class="sf-btn px-3 py-1.5 text-xs font-bold rounded-lg transition">학생 3 (초5)</button>
+      </div>
+      <div class="flex items-center gap-2 text-xs text-slate-500">
+        <span id="record-count-label">누적 기록 0건</span>
+        <button id="btn-open-clear" type="button" class="text-slate-400 hover:text-rose-600 font-semibold">전체 초기화</button>
+      </div>
+    </div>
+
+    <!-- Empty Onboarding Notice -->
+    <div id="empty-banner" class="hidden bg-amber-50 border border-amber-200 rounded-xl p-4 text-xs text-amber-900 leading-relaxed flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div>
+        <p class="font-bold text-sm mb-0.5">아직 누적된 학습 기록이 없습니다.</p>
+        <p>별도 서버 없이 각 기기에 저장되므로, 학생용 앱의 <strong>[부모님 공유] → [부모앱용 데이터 코드 복사]</strong>로 받은 코드를 오른쪽 위 <strong>[+ 기록 가져오기]</strong>에 붙여 넣으면 이 화면에 계속 쌓입니다. 먼저 화면 구성을 보시려면 <strong>샘플 체험</strong>을 눌러보세요.</p>
+      </div>
+      <button id="btn-banner-sample" type="button" class="shrink-0 px-3 py-2 text-xs font-bold bg-amber-500 hover:bg-amber-400 text-white rounded-lg transition">체험용 샘플 불러오기</button>
+    </div>
+
+    <!-- KPI Cards -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div class="bg-white rounded-xl border border-slate-200 p-4">
+        <p class="text-xs text-slate-500 font-medium">평균 완료율</p>
+        <p id="kpi-rate" class="text-2xl font-extrabold text-slate-900 mt-1">0%</p>
+        <p id="kpi-rate-sub" class="text-[11px] text-slate-400 mt-0.5">기록된 날짜 기준</p>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-4">
+        <p class="text-xs text-slate-500 font-medium">누적 학습 기록</p>
+        <p id="kpi-days" class="text-2xl font-extrabold text-blue-700 mt-1">0회</p>
+        <p class="text-[11px] text-slate-400 mt-0.5">총 타임라인 세션 <span id="kpi-sessions">0</span>건</p>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-4">
+        <p class="text-xs text-slate-500 font-medium">미해결 ★ 개념 미숙</p>
+        <p id="kpi-star" class="text-2xl font-extrabold text-amber-600 mt-1">0개</p>
+        <p class="text-[11px] text-slate-400 mt-0.5">강의·보충 우선 대상</p>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-4">
+        <p class="text-xs text-slate-500 font-medium">미해결 △ 실수</p>
+        <p id="kpi-tri" class="text-2xl font-extrabold text-sky-600 mt-1">0개</p>
+        <p class="text-[11px] text-slate-400 mt-0.5">재풀이로 해결 권장</p>
+      </div>
+    </section>
+
+    <!-- Charts Row -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div class="bg-white rounded-xl border border-slate-200 p-4">
+        <h2 class="text-sm font-bold text-slate-800 mb-2">학생별 평균 학습 완료율 (%)</h2>
+        <div class="relative h-60">
+          <canvas id="chart-completion"></canvas>
+        </div>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-4">
+        <h2 class="text-sm font-bold text-slate-800 mb-2">과목별 미해결 오답 분포 (★ 개념 / △ 실수)</h2>
+        <div class="relative h-60">
+          <canvas id="chart-errors"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- Weak Codes & Action Recommendation -->
+    <section class="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-bold text-slate-800">취약 개념 코드 TOP (집중 보강 필요)</h2>
+        <span class="text-[11px] text-slate-500">반복되는 ★/△ 코드 순</span>
+      </div>
+      <div id="weak-codes-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
+    </section>
+
+    <!-- Daily History & Timeline -->
+    <section class="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-bold text-slate-800">일자별 학습 타임라인 &amp; 상세 기록</h2>
+        <span class="text-[11px] text-slate-500">최신순</span>
+      </div>
+      <div id="history-list" class="space-y-3"></div>
+    </section>
+  </main>
+
+  <!-- Import Modal -->
+  <div id="import-modal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-5 space-y-3 shadow-xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">학생 학습 기록 가져오기</h3>
+        <button id="btn-close-import" type="button" class="text-slate-400 hover:text-slate-600 text-sm px-2 py-1">✕</button>
+      </div>
+      <p class="text-xs text-slate-600 leading-relaxed">학생용 앱의 <strong>[부모님 공유] → [부모앱용 데이터 코드 복사]</strong> 버튼을 눌러 복사한 JSON 코드를 아래에 붙여 넣으세요. 같은 날짜·같은 학생의 기록은 최신 내용으로 자동 덮어쓰기 됩니다.</p>
+      <textarea id="import-textarea" rows="6" placeholder='{"type":"study_sync_v1","student":"s1", ...}' class="w-full text-xs font-mono bg-slate-50 border border-slate-300 rounded-xl p-3 focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+      <div class="flex items-center justify-end gap-2">
+        <button id="btn-cancel-import" type="button" class="px-4 py-2 text-xs font-bold text-slate-600 bg-slate-100 rounded-lg">취소</button>
+        <button id="btn-confirm-import" type="button" class="px-4 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-500 rounded-lg">누적 저장하기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Clear Confirm Modal -->
+  <div id="clear-modal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-xs w-full p-5 space-y-3 shadow-xl">
+      <h3 class="text-base font-bold text-slate-900">모든 기록 삭제</h3>
+      <p class="text-xs text-slate-600 leading-relaxed">이 부모용 대시보드에 저장된 모든 누적 학습 기록과 샘플 데이터를 초기화할까요?</p>
+      <div class="grid grid-cols-2 gap-2 pt-1">
+        <button id="btn-cancel-clear" type="button" class="py-2 text-xs font-bold text-slate-600 bg-slate-100 rounded-lg">취소</button>
+        <button id="btn-confirm-clear" type="button" class="py-2 text-xs font-bold text-white bg-rose-600 rounded-lg">초기화</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-slate-900/95 text-white text-xs font-semibold shadow-lg opacity-0 pointer-events-none toast-anim"></div>
+
+  <script>
+    const STORAGE_KEY = "parent_study_dashboard_v1";
+    const STUDENT_META = {
+      s1: { name: "학생 1", label: "학생 1 (반월중1)", color: "#2563eb", badge: "bg-blue-50 text-blue-800 border-blue-200" },
+      s2: { name: "학생 2", label: "학생 2 (반월중1)", color: "#059669", badge: "bg-emerald-50 text-emerald-800 border-emerald-200" },
+      s3: { name: "학생 3", label: "학생 3 (서경초5)", color: "#4f46e5", badge: "bg-indigo-50 text-indigo-800 border-indigo-200" }
+    };
+
+    const CODE_TO_SUBJECT = (code) => {
+      if (!code) return "기타";
+      if (code.includes("영")) return "영어";
+      if (code.includes("수")) return "수학";
+      if (code.includes("국")) return "국어";
+      if (code.includes("과")) return "과학";
+      if (code.includes("사") || code.includes("역")) return "사회/역사";
+      return "기타";
+    };
+
+    let state = loadState();
+    let completionChart = null;
+    let errorChart = null;
+    let toastTimer = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return { filter: "all", records: [] };
+        const parsed = JSON.parse(raw);
+        return {
+          filter: parsed.filter || "all",
+          records: Array.isArray(parsed.records) ? parsed.records : []
+        };
+      } catch (e) {
+        return { filter: "all", records: [] };
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        // Ignore storage restrictions
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("opacity-0", "translate-y-1");
+      el.classList.add("opacity-100", "translate-y-0");
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.remove("opacity-100", "translate-y-0");
+        el.classList.add("opacity-0", "translate-y-1");
+      }, 2200);
+    }
+
+    function getFilteredRecords() {
+      const list = state.filter === "all" ? state.records : state.records.filter(r => r.student === state.filter);
+      return [...list].sort((a, b) => (b.date || "").localeCompare(a.date || "") || (b.savedAt || 0) - (a.savedAt || 0));
+    }
+
+    function renderFilterButtons() {
+      document.querySelectorAll(".sf-btn").forEach(btn => {
+        const active = btn.dataset.filter === state.filter;
+        btn.className = active
+          ? "sf-btn px-3 py-1.5 text-xs font-bold rounded-lg bg-slate-900 text-white transition"
+          : "sf-btn px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:bg-slate-100 transition";
+      });
+    }
+
+    function renderDashboard() {
+      renderFilterButtons();
+      const filtered = getFilteredRecords();
+      document.getElementById("record-count-label").textContent = `누적 기록 ${filtered.length}건`;
+
+      const emptyBanner = document.getElementById("empty-banner");
+      if (state.records.length === 0) emptyBanner.classList.remove("hidden");
+      else emptyBanner.classList.add("hidden");
+
+      // KPIs
+      const avgRate = filtered.length
+        ? Math.round(filtered.reduce((acc, r) => acc + (Number(r.completionPct) || 0), 0) / filtered.length)
+        : 0;
+      const totalSessions = filtered.reduce((acc, r) => acc + (Array.isArray(r.timeline) ? r.timeline.length : 0), 0);
+      const unresolvedErrors = filtered.flatMap(r => Array.isArray(r.errors) ? r.errors.filter(e => !e.resolved) : []);
+      const starCount = unresolvedErrors.filter(e => e.type === "star").length;
+      const triCount = unresolvedErrors.filter(e => e.type === "tri").length;
+
+      document.getElementById("kpi-rate").textContent = `${avgRate}%`;
+      document.getElementById("kpi-days").textContent = `${filtered.length}회`;
+      document.getElementById("kpi-sessions").textContent = totalSessions;
+      document.getElementById("kpi-star").textContent = `${starCount}개`;
+      document.getElementById("kpi-tri").textContent = `${triCount}개`;
+
+      // Charts
+      renderCharts(filtered);
+
+      // Weak Codes
+      const codeMap = {};
+      unresolvedErrors.forEach(e => {
+        const key = e.code || "[기타]";
+        if (!codeMap[key]) codeMap[key] = { code: key, subject: CODE_TO_SUBJECT(key), star: 0, tri: 0, memos: [] };
+        if (e.type === "star") codeMap[key].star += 1;
+        else codeMap[key].tri += 1;
+        if (e.memo && codeMap[key].memos.length < 2) codeMap[key].memos.push(e.memo);
+      });
+      const weakSorted = Object.values(codeMap).sort((a, b) => (b.star * 2 + b.tri) - (a.star * 2 + a.tri)).slice(0, 6);
+      const weakEl = document.getElementById("weak-codes-list");
+      if (weakSorted.length === 0) {
+        weakEl.innerHTML = `<div class="col-span-full text-center py-4 text-xs text-slate-400 bg-slate-50 rounded-lg border border-dashed border-slate-200">미해결 취약 코드가 없습니다.</div>`;
+      } else {
+        weakEl.innerHTML = weakSorted.map(w => `
+          <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-extrabold text-slate-900">${escapeHtml(w.code)} <span class="font-medium text-slate-500">${escapeHtml(w.subject)}</span></span>
+              <span class="text-[11px] font-bold">
+                ${w.star ? `<span class="text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded">★${w.star}</span>` : ""}
+                ${w.tri ? `<span class="text-sky-700 bg-sky-100 px-1.5 py-0.5 rounded ml-1">△${w.tri}</span>` : ""}
+              </span>
+            </div>
+            <p class="text-[11px] text-slate-600 truncate">${escapeHtml(w.memos.join(" / ") || "반복 확인 필요")}</p>
+          </div>
+        `).join("");
+      }
+
+      // History & Timeline
+      const histEl = document.getElementById("history-list");
+      if (filtered.length === 0) {
+        histEl.innerHTML = `<div class="text-center py-6 text-xs text-slate-400 bg-slate-50 rounded-lg border border-dashed border-slate-200">표시할 학습 기록이 없습니다.</div>`;
+      } else {
+        histEl.innerHTML = filtered.map(r => {
+          const meta = STUDENT_META[r.student] || { name: r.student, label: r.student, badge: "bg-slate-100 text-slate-700 border-slate-200" };
+          const tl = Array.isArray(r.timeline) ? r.timeline : [];
+          const errs = Array.isArray(r.errors) ? r.errors.filter(e => !e.resolved) : [];
+          return `
+            <article class="border border-slate-200 rounded-xl p-3.5 space-y-2.5 bg-slate-50/40">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="text-[11px] font-extrabold px-2 py-0.5 rounded border ${meta.badge}">${escapeHtml(meta.label)}</span>
+                  <span class="text-sm font-bold text-slate-900">${escapeHtml(r.date || "날짜 미상")}</span>
+                  <span class="text-xs text-slate-500">${escapeHtml(r.routineName || "")}</span>
+                  ${r.isSample ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-200 text-slate-600">샘플</span>` : ""}
+                </div>
+                <span class="text-sm font-extrabold text-blue-700">완료율 ${escapeHtml(r.completionPct ?? 0)}%</span>
+              </div>
+              ${tl.length ? `
+                <div class="bg-white rounded-lg border border-slate-100 p-2.5 space-y-1.5">
+                  <p class="text-[11px] font-bold text-slate-600">학습 타임라인</p>
+                  <div class="space-y-1 border-l-2 border-blue-200 pl-3 ml-1">
+                    ${tl.map(t => `
+                      <div class="text-xs flex items-center justify-between gap-2">
+                        <span class="text-slate-800"><strong class="text-blue-700">${escapeHtml(t.subject)}</strong> · ${escapeHtml(t.status || "완료")}</span>
+                        <span class="text-[11px] font-mono text-slate-500 shrink-0">${escapeHtml(t.start || "--:--")} ~ ${escapeHtml(t.end || "--:--")}</span>
+                      </div>
+                    `).join("")}
+                  </div>
+                </div>
+              ` : ""}
+              ${errs.length ? `
+                <div class="flex flex-wrap gap-1.5">
+                  ${errs.map(e => `
+                    <span class="text-[11px] font-semibold px-2 py-0.5 rounded-md ${e.type === "star" ? "bg-amber-100 text-amber-900" : "bg-sky-100 text-sky-900"}">
+                      ${e.type === "star" ? "★" : "△"} ${escapeHtml(e.code)}${e.memo ? ` · ${escapeHtml(e.memo)}` : ""}
+                    </span>
+                  `).join("")}
+                </div>
+              ` : `<p class="text-[11px] text-emerald-700 font-semibold">미해결 오답 없음</p>`}
+              ${r.note ? `<p class="text-xs text-slate-600 bg-white rounded-lg px-2.5 py-1.5 border border-slate-100">학생 한마디: ${escapeHtml(r.note)}</p>` : ""}
+            </article>
+          `;
+        }).join("");
+      }
+    }
+
+    function renderCharts(filtered) {
+      if (typeof Chart === "undefined") return;
+
+      // Completion by Student
+      const labels = ["학생 1", "학생 2", "학생 3"];
+      const keys = ["s1", "s2", "s3"];
+      const rates = keys.map(k => {
+        const recs = state.records.filter(r => r.student === k);
+        if (!recs.length) return 0;
+        return Math.round(recs.reduce((s, r) => s + (Number(r.completionPct) || 0), 0) / recs.length);
+      });
+
+      const ctx1 = document.getElementById("chart-completion").getContext("2d");
+      if (completionChart) completionChart.destroy();
+      completionChart = new Chart(ctx1, {
+        type: "bar",
+        data: {
+          labels,
+          datasets: [{
+            label: "평균 완료율 (%)",
+            data: rates,
+            backgroundColor: ["#2563eb", "#059669", "#4f46e5"],
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            y: { beginAtZero: true, max: 100, ticks: { callback: v => v + "%" } }
+          },
+          plugins: { legend: { display: false } }
+        }
+      });
+
+      // Errors by Subject
+      const subjects = ["영어", "수학", "국어", "과학", "사회/역사"];
+      const starData = subjects.map(() => 0);
+      const triData = subjects.map(() => 0);
+      filtered.forEach(r => {
+        (r.errors || []).filter(e => !e.resolved).forEach(e => {
+          const sub = CODE_TO_SUBJECT(e.code);
+          const idx = subjects.indexOf(sub);
+          if (idx >= 0) {
+            if (e.type === "star") starData[idx] += 1;
+            else triData[idx] += 1;
+          }
+        });
+      });
+
+      const ctx2 = document.getElementById("chart-errors").getContext("2d");
+      if (errorChart) errorChart.destroy();
+      errorChart = new Chart(ctx2, {
+        type: "bar",
+        data: {
+          labels: subjects,
+          datasets: [
+            { label: "★ 개념 미숙", data: starData, backgroundColor: "#f59e0b", borderRadius: 4 },
+            { label: "△ 실수", data: triData, backgroundColor: "#0ea5e9", borderRadius: 4 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: { stacked: true },
+            y: { stacked: true, beginAtZero: true, ticks: { stepSize: 1 } }
+          }
+        }
+      });
+    }
+
+    function loadSampleData() {
+      const sample = [
+        {
+          type: "study_sync_v1", student: "s1", date: "2026-12-17", routineName: "평일(3h)", completionPct: 80, isSample: true, savedAt: Date.now() - 3000,
+          timeline: [
+            { subject: "영어", start: "16:02", end: "16:31", status: "완료" },
+            { subject: "국어", start: "16:33", end: "17:00", status: "완료" },
+            { subject: "수학", start: "21:05", end: "22:02", status: "완료" },
+            { subject: "과학/사회", start: "22:12", end: "22:48", status: "완료" }
+          ],
+          errors: [
+            { code: "[수-2]", type: "star", memo: "괄호 없는 -3² 부호 헷갈림", resolved: false },
+            { code: "[영-2]", type: "star", memo: "He watches -es 빼먹음", resolved: false },
+            { code: "[수-1]", type: "tri", memo: "덧셈 부호 실수", resolved: false }
+          ],
+          note: "오늘 수학 [수-2] 강의 영상 보고 다시 풀었어요."
+        },
+        {
+          type: "study_sync_v1", student: "s2", date: "2026-12-17", routineName: "평일(3h)", completionPct: 100, isSample: true, savedAt: Date.now() - 2000,
+          timeline: [
+            { subject: "영어", start: "16:00", end: "16:28", status: "완료" },
+            { subject: "국어", start: "16:30", end: "16:58", status: "완료" },
+            { subject: "수학", start: "21:00", end: "21:57", status: "완료" },
+            { subject: "과학/사회", start: "22:10", end: "22:47", status: "완료" },
+            { subject: "일일 점검", start: "22:48", end: "22:59", status: "완료" }
+          ],
+          errors: [
+            { code: "[과-1]", type: "star", memo: "보일 법칙 계산 식 세우기", resolved: false },
+            { code: "[수-2]", type: "tri", memo: "거듭제곱 계산 실수", resolved: false }
+          ],
+          note: "국어랑 역사는 쉬웠고 과학 계산이 조금 헷갈렸어요."
+        },
+        {
+          type: "study_sync_v1", student: "s3", date: "2026-12-17", routineName: "평일(2h)", completionPct: 100, isSample: true, savedAt: Date.now() - 1000,
+          timeline: [
+            { subject: "영어 기초", start: "16:00", end: "16:24", status: "완료" },
+            { subject: "국어 기초", start: "16:26", end: "16:48", status: "완료" },
+            { subject: "수학 집중", start: "17:02", end: "17:39", status: "완료" },
+            { subject: "과학/사회", start: "17:41", end: "17:59", status: "완료" },
+            { subject: "일일 점검", start: "18:00", end: "18:09", status: "완료" }
+          ],
+          errors: [
+            { code: "[수-1]", type: "tri", memo: "소수점 자리 한 칸 밀림", resolved: false },
+            { code: "[과-1]", type: "star", memo: "리트머스 색 변화 헷갈림", resolved: false }
+          ],
+          note: "워밍업 잘 끝냈어요!"
+        }
+      ];
+      state.records = sample;
+      saveState();
+      renderDashboard();
+      showToast("체험용 샘플 데이터를 불러왔습니다.");
+    }
+
+    // Event bindings
+    document.querySelectorAll(".sf-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.filter = btn.dataset.filter;
+        saveState();
+        renderDashboard();
+      });
+    });
+
+    document.getElementById("btn-load-sample").addEventListener("click", loadSampleData);
+    document.getElementById("btn-banner-sample").addEventListener("click", loadSampleData);
+
+    const importModal = document.getElementById("import-modal");
+    document.getElementById("btn-open-import").addEventListener("click", () => {
+      document.getElementById("import-textarea").value = "";
+      importModal.classList.remove("hidden");
+    });
+    const closeImport = () => importModal.classList.add("hidden");
+    document.getElementById("btn-close-import").addEventListener("click", closeImport);
+    document.getElementById("btn-cancel-import").addEventListener("click", closeImport);
+
+    document.getElementById("btn-confirm-import").addEventListener("click", () => {
+      const raw = document.getElementById("import-textarea").value.trim();
+      if (!raw) {
+        showToast("데이터 코드를 붙여 넣어 주세요.");
+        return;
+      }
+      try {
+        const parsed = JSON.parse(raw);
+        if (!parsed.student || !parsed.date) {
+          showToast("올바른 학습 기록 코드가 아닙니다.");
+          return;
+        }
+        parsed.savedAt = Date.now();
+        parsed.isSample = false;
+        const idx = state.records.findIndex(r => r.student === parsed.student && r.date === parsed.date);
+        if (idx >= 0) state.records[idx] = parsed;
+        else state.records.push(parsed);
+        saveState();
+        closeImport();
+        renderDashboard();
+        showToast(`${STUDENT_META[parsed.student]?.name || parsed.student} (${parsed.date}) 기록이 저장되었습니다!`);
+      } catch (e) {
+        showToast("코드 형식이 올바르지 않습니다. 전체를 다시 복사해 주세요.");
+      }
+    });
+
+    // 자동 동기화로 받은 학생 기록을 학생+날짜 기준으로 합친다 (더 최신 savedAt만 반영)
+    function mergeRemoteRecords(remote) {
+      let changed = false;
+      remote.forEach(item => {
+        const p = item && item.payload;
+        if (!p || !p.student || !p.date) return;
+        const rec = { ...p, isSample: false, savedAt: Number(p.savedAt) || Number(item.savedAt) || Date.now() };
+        const idx = state.records.findIndex(r => r.student === rec.student && r.date === rec.date);
+        if (idx < 0) {
+          state.records.push(rec);
+          changed = true;
+        } else if ((Number(state.records[idx].savedAt) || 0) < rec.savedAt) {
+          state.records[idx] = rec;
+          changed = true;
+        }
+      });
+      if (changed) {
+        saveState();
+        renderDashboard();
+      }
+    }
+
+    const clearModal = document.getElementById("clear-modal");
+    document.getElementById("btn-open-clear").addEventListener("click", () => clearModal.classList.remove("hidden"));
+    document.getElementById("btn-cancel-clear").addEventListener("click", () => clearModal.classList.add("hidden"));
+    document.getElementById("btn-confirm-clear").addEventListener("click", () => {
+      state.records = [];
+      saveState();
+      clearModal.classList.add("hidden");
+      renderDashboard();
+      showToast("모든 누적 기록을 초기화했습니다.");
+    });
+
+    renderDashboard();
+  </script>
+</body>
+</html>

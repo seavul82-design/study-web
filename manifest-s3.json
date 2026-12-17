@@ -1,0 +1,23 @@
+{
+  "name": "학생 3 맞춤 학습 도우미",
+  "short_name": "학생3",
+  "start_url": "./학생3_서경초5_맞춤학습도우미.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f1f5f9",
+  "theme_color": "#0f172a",
+  "lang": "ko",
+  "icons": [
+    {
+      "src": "icons/s3-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/s3-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

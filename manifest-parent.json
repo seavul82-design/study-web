@@ -1,0 +1,23 @@
+{
+  "name": "부모용 학습 관제 센터",
+  "short_name": "부모용",
+  "start_url": "./부모용_학습관제센터.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f1f5f9",
+  "theme_color": "#0f172a",
+  "lang": "ko",
+  "icons": [
+    {
+      "src": "icons/parent-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/parent-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

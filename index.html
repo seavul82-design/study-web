@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="맞춤 학습 앱" />
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="manifest" href="manifest-portal.json" />
+  <link rel="apple-touch-icon" href="icons/portal-180.png" />
+  <title>맞춤 학습 도우미 · 학습 관제 센터 (학생 1·2·3)</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style>
+    html, body {
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", "Inter", sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased flex flex-col">
+  <header class="bg-slate-900 text-white px-5 py-6 shadow-md">
+    <div class="max-w-md mx-auto">
+      <p class="text-[11px] font-semibold tracking-wider text-slate-300 uppercase">로그인 없이 바로 사용</p>
+      <h1 class="text-xl font-extrabold mt-1">맞춤 학습 웹앱 포털</h1>
+      <p class="text-xs text-slate-300 mt-1.5 leading-relaxed">
+        각자 사용하는 버튼을 눌러 연 뒤, 브라우저의 <strong>홈 화면에 추가</strong>하면 일반 앱처럼 바로 실행됩니다.
+      </p>
+    </div>
+  </header>
+
+  <main class="flex-1 w-full max-w-md mx-auto px-4 py-6 space-y-3.5">
+    <a href="./학생1_반월중1_맞춤학습도우미.html" class="block bg-white border border-blue-200 rounded-2xl p-4 shadow-sm hover:shadow-md active:scale-[0.99] transition">
+      <div class="flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <span class="inline-block text-[11px] font-bold text-blue-800 bg-blue-100 px-2 py-0.5 rounded-full">화성 반월중 1학년 · 예비 중2</span>
+          <h2 class="text-base font-extrabold text-slate-900 mt-1.5">학생 1 맞춤 학습 도우미</h2>
+          <p class="text-xs text-slate-500 mt-0.5">요점 검색 · 추천 강의 · 타임라인 · 오답 기록</p>
+        </div>
+        <span class="shrink-0 w-9 h-9 rounded-xl bg-blue-900 text-white font-bold flex items-center justify-center text-sm">1</span>
+      </div>
+    </a>
+
+    <a href="./학생2_반월중1_맞춤학습도우미.html" class="block bg-white border border-emerald-200 rounded-2xl p-4 shadow-sm hover:shadow-md active:scale-[0.99] transition">
+      <div class="flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <span class="inline-block text-[11px] font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full">화성 반월중 1학년 · 예비 중2</span>
+          <h2 class="text-base font-extrabold text-slate-900 mt-1.5">학생 2 맞춤 학습 도우미</h2>
+          <p class="text-xs text-slate-500 mt-0.5">요점 검색 · 추천 강의 · 타임라인 · 오답 기록</p>
+        </div>
+        <span class="shrink-0 w-9 h-9 rounded-xl bg-emerald-800 text-white font-bold flex items-center justify-center text-sm">2</span>
+      </div>
+    </a>
+
+    <a href="./학생3_서경초5_맞춤학습도우미.html" class="block bg-white border border-indigo-200 rounded-2xl p-4 shadow-sm hover:shadow-md active:scale-[0.99] transition">
+      <div class="flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <span class="inline-block text-[11px] font-bold text-indigo-800 bg-indigo-100 px-2 py-0.5 rounded-full">화성 서경초 5학년 · 예비 초6</span>
+          <h2 class="text-base font-extrabold text-slate-900 mt-1.5">학생 3 맞춤 학습 도우미</h2>
+          <p class="text-xs text-slate-500 mt-0.5">요점 검색 · 추천 강의 · 타임라인 · 오답 기록</p>
+        </div>
+        <span class="shrink-0 w-9 h-9 rounded-xl bg-indigo-900 text-white font-bold flex items-center justify-center text-sm">3</span>
+      </div>
+    </a>
+
+    <div class="pt-2">
+      <a href="./부모용_학습관제센터.html" class="block bg-slate-900 text-white rounded-2xl p-4 shadow-md hover:bg-slate-800 active:scale-[0.99] transition">
+        <div class="flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <span class="inline-block text-[11px] font-bold text-amber-300 bg-white/10 px-2 py-0.5 rounded-full">보호자 전용 통합 대시보드</span>
+            <h2 class="text-base font-extrabold mt-1.5">부모용 학습 관제 센터</h2>
+            <p class="text-xs text-slate-300 mt-0.5">학생 1·2·3 성취도 · 오답 통계 · 타임라인 누적</p>
+          </div>
+          <span class="shrink-0 px-2.5 py-1.5 rounded-xl bg-white text-slate-900 font-extrabold text-xs">관리</span>
+        </div>
+      </a>
+    </div>
+
+    <section class="bg-white rounded-2xl border border-slate-200 p-4 text-xs text-slate-600 space-y-2 mt-4">
+      <h3 class="font-bold text-slate-800 text-sm">휴대폰 홈 화면에 추가하는 법</h3>
+      <p><strong>아이폰 (Safari)</strong>: 위 버튼을 눌러 본인 앱을 연 뒤, 하단 <strong>공유(□↑)</strong> → <strong>홈 화면에 추가</strong></p>
+      <p><strong>안드로이드 (Chrome)</strong>: 위 버튼을 눌러 본인 앱을 연 뒤, 우측 상단 <strong>⋮ 메뉴</strong> → <strong>홈 화면에 추가</strong></p>
+      <p class="text-[11px] text-slate-500 pt-1">※ 기록은 각 휴대폰 브라우저 안에 자동 저장됩니다. 사이트 주소가 바뀌지 않도록 업데이트 시 기존 배포 프로젝트에 파일만 덮어쓰기 해 주세요.</p>
+    </section>
+  </main>
+  <script>
+    // 오프라인 캐시 + 새 버전 자동 반영 (sw.js)
+    if ("serviceWorker" in navigator && location.protocol !== "file:") {
+      navigator.serviceWorker.register("./sw.js").then(function (reg) { reg.update(); }).catch(function () {});
+    }
+  </script>
+</body>
+</html>
