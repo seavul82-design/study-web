@@ -34,6 +34,7 @@
     };
   </script>
   <script src="shared/study-core.js"></script>
+  <script src="shared/materials.js"></script>
 </head>
 <body class="min-h-screen antialiased pb-12">
   <!-- Header -->
@@ -126,6 +127,9 @@
       </div>
       <div id="weak-codes-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
     </section>
+
+    <!-- 학습 자료 PDF (shared/materials.js) -->
+    <div id="materials-slot"></div>
 
     <!-- Daily History & Timeline -->
     <section class="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
@@ -573,6 +577,11 @@
     });
 
     renderDashboard();
+
+    // 학습 자료 PDF 목록 (전체, shared/materials.js)
+    if (window.Materials) {
+      Materials.mount({ container: document.getElementById("materials-slot"), student: "parent" });
+    }
   </script>
 </body>
 </html>

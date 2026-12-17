@@ -44,6 +44,7 @@
   <script src="shared/study-core.js"></script>
   <script src="shared/photo-grader.js"></script>
   <script src="shared/problem-bank.js"></script>
+  <script src="shared/materials.js"></script>
   <script src="shared/camera-capture.js"></script>
   <script src="shared/ask-tutor.js"></script>
 </head>
@@ -112,6 +113,7 @@
       <!-- TAB 2: 체크리스트 & 오답 -->
       <section id="tab-checklist" class="hidden space-y-3.5">
         <!-- 오늘의 문제 (shared/problem-bank.js) -->
+        <div id="materials-slot"></div>
         <div id="problem-bank-slot"></div>
         <!-- 사진 자동 채점 카드 (shared/photo-grader.js) -->
         <div id="photo-grader-slot"></div>
@@ -1344,6 +1346,11 @@
         onManual: () => document.getElementById("err-memo").focus(),
         onFallback: () => copyText(buildTutorPrompt(), "질문 문장이 복사되었습니다! 제미나이 앱에 사진과 함께 붙여 넣으세요.")
       });
+    }
+
+    // 학습 자료 PDF 목록 (shared/materials.js)
+    if (window.Materials) {
+      Materials.mount({ container: document.getElementById("materials-slot"), student: state.student });
     }
 
     // 공유 폴더 문제: 틀린 문제를 오답 기록장에 저장
