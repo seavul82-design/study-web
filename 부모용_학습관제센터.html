@@ -536,7 +536,7 @@
         if (idx < 0) {
           state.records.push(rec);
           changed = true;
-        } else if ((Number(state.records[idx].savedAt) || 0) < rec.savedAt) {
+        } else if (state.records[idx].isSample || (Number(state.records[idx].savedAt) || 0) < rec.savedAt) {
           state.records[idx] = rec;
           changed = true;
         }
