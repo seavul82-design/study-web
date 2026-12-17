@@ -226,6 +226,7 @@
           studentAnswer: it.studentAnswer || "판독불가", confidence: it.confidence || "보통",
           result: it.result, explanation: it.explanation,
           level: ["L1", "L2", "L3"].indexOf(it.level) >= 0 ? it.level : "L1",
+          subject: it.subject || r.subject,
           correctAnswer: "", corrected: false,
           status: auto ? "auto" : "pending", editing: false, busy: false, error: ""
         };
@@ -252,7 +253,7 @@
         headers: { "Content-Type": "text/plain;charset=utf-8" },
         body: JSON.stringify({
           token: CFG.token, action: "grade_reward", student: opts.student, date: today, subject: R.subject,
-          items: R.items.map(function (it) { return { no: it.no, result: it.result, level: it.level }; })
+          items: R.items.map(function (it) { return { no: it.no, result: it.result, level: it.level, subject: it.subject }; })
         })
       }).then(function (res) { return res.json(); })
         .then(function (j) {

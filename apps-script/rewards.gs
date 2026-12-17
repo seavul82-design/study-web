@@ -80,28 +80,33 @@ function rewardGrade_(body) {
     return json_({ ok: false, error: "invalid reward payload" });
   }
   var now = Utilities.formatDate(new Date(), "Asia/Seoul", "yyyy-MM-dd HH:mm");
+  // 이번 채점에 든 과목들(문항별 과목 우선)
+  var batchSubjects = {};
+  items.forEach(function (it) { batchSubjects[String(it.subject || subject).slice(0, 10)] = true; });
   var lock = LockService.getScriptLock();
   lock.waitLock(15000);
   try {
     var sheet = getRewardSheet_();
     var rows = readRewardRows_(sheet).filter(function (r) {
-      return !(dateStr_(r[0]) === date && r[1] === student && r[3] === subject);
+      return !(dateStr_(r[0]) === date && r[1] === student && batchSubjects[String(r[3])]);
     });
+    var batchStart = rows.length;
     items.forEach(function (it) {
       var level = LEVEL_WEIGHT_[it.level] ? it.level : "L1";
       var result = ["O", "△", "★"].indexOf(it.result) >= 0 ? it.result : "△";
-      rows.push([date, student, String(it.no || "").slice(0, 24), subject.slice(0, 10), level, 0, result, now]);
+      var subj = String(it.subject || subject).slice(0, 10);
+      rows.push([date, student, String(it.no || "").slice(0, 24), subj, level, 0, result, now]);
     });
     allocateAll_(rows, loadFixedTable_());
     if (sheet.getLastRow() > 1) sheet.getRange(2, 1, sheet.getLastRow() - 1, REWARD_HEADER.length).clearContent();
     if (rows.length) sheet.getRange(2, 1, rows.length, REWARD_HEADER.length).setValues(rows);
 
     var batchEarned = 0, batchAssigned = 0, dayEarned = 0, dayAssigned = 0;
-    rows.forEach(function (r) {
+    rows.forEach(function (r, i) {
       if (dateStr_(r[0]) !== date || r[1] !== student) return;
       dayAssigned += Number(r[5]) || 0;
       if (r[6] === "O") dayEarned += Number(r[5]) || 0;
-      if (r[3] === subject) {
+      if (i >= batchStart) {
         batchAssigned += Number(r[5]) || 0;
         if (r[6] === "O") batchEarned += Number(r[5]) || 0;
       }

@@ -36,7 +36,8 @@ const RESPONSE_SCHEMA = {
           result: { type: "STRING", enum: ["O", "△", "★"] },
           conceptCode: { type: "STRING" },
           explanation: { type: "STRING" },
-          level: { type: "STRING", enum: ["L1", "L2", "L3"] }
+          level: { type: "STRING", enum: ["L1", "L2", "L3"] },
+          subject: { type: "STRING", enum: SUBJECTS }
         },
         required: ["no", "problem", "studentAnswer", "confidence", "result", "conceptCode", "explanation", "level"]
       }
@@ -56,7 +57,10 @@ function systemPrompt(gradeLabel) {
     "conceptCode 는 문항의 핵심 개념을 [과목약자-번호] 형식으로 쓰세요. 예: [수-2], [영-1]. 확실하지 않으면 [기타-0].",
     "사진에 보이지 않는 문항은 만들지 마세요. 읽기 어려운 부분은 △ 로 표시하고 explanation 에 이유를 적으세요.",
     "각 문항마다 problem 에는 문제 내용을 한두 문장으로 짧게 옮기세요(재채점에 쓰입니다).",
-    "문항 옆의 난이도 코드 [L1] 또는 [L2] 또는 [L3]을 level 에 그대로 쓰세요. 코드가 안 보이면 L1 로 쓰세요. 금액은 쓰지 마세요.",
+    "문항 옆에 난이도 코드 [L1]·[L2]·[L3]이 인쇄돼 있으면 level 에 그대로 쓰세요.",
+    "코드가 없으면 문제 유형으로 판단해 level 을 쓰세요: L1 = 기초·단순 암기·기본 계산 / L2 = 표준 유형·독해·개념 적용 / L3 = 서술형·영작·복합 응용·다음 학년 맛보기.",
+    "각 문항의 과목을 subject 에 쓰세요(수학·영어·국어·과학·사회·역사 중 하나). 한 사진에 여러 과목이 섞일 수 있습니다.",
+    "금액은 절대 쓰지 마세요.",
     "studentAnswer 에는 학생이 사진에 적은 답을 그대로 옮기세요. 보이지 않으면 '판독불가'라고 쓰세요.",
     "confidence 는 학생 답을 얼마나 확실히 읽었는지: 높음 / 보통 / 낮음 중 하나로 쓰세요.",
     "반드시 지정된 JSON 형식으로만 답하세요."
@@ -107,7 +111,8 @@ function validateResult(r) {
     result: ["O", "△", "★"].includes(it.result) ? it.result : "△",
     conceptCode: String(it.conceptCode || "[기타-0]").slice(0, 16),
     explanation: String(it.explanation || "").slice(0, 200),
-    level: ["L1", "L2", "L3"].includes(it.level) ? it.level : "L1"
+    level: ["L1", "L2", "L3"].includes(it.level) ? it.level : "L1",
+    subject: SUBJECTS.includes(it.subject) ? it.subject : r.subject
   }));
   const correct = items.filter(i => i.result === "O").length;
   return {
