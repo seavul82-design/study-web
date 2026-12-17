@@ -20,11 +20,6 @@
       .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
 
-  // 금액 표시: 1234 -> "1,234원" (없으면 0원)
-  function money(n) {
-    return (Math.round(Number(n) || 0)).toLocaleString("ko-KR") + "원";
-  }
-
   // 맞힌(O) 문항의 상금 합계. 확인·정정 후의 판정 기준으로 계산합니다.
   function earnedAmount(items) {
     return items.reduce(function (sum, it) {
