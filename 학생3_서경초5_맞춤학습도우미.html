@@ -43,6 +43,7 @@
   </script>
   <script src="shared/study-core.js"></script>
   <script src="shared/photo-grader.js"></script>
+  <script src="shared/review-card.js"></script>
   <script src="shared/problem-bank.js"></script>
   <script src="shared/materials.js"></script>
   <script src="shared/camera-capture.js"></script>
@@ -117,6 +118,8 @@
         <div id="problem-bank-slot"></div>
         <!-- 사진 자동 채점 카드 (shared/photo-grader.js) -->
         <div id="photo-grader-slot"></div>
+        <!-- 어제 ★ 3분 복습 · 오늘의 3분 개념 영상 (shared/review-card.js) -->
+        <div id="review-slot"></div>
         <!-- Day Routine Toggle -->
         <div class="grid grid-cols-3 gap-1.5 bg-white p-1.5 rounded-xl border border-slate-200">
           <button id="routine-weekday" type="button" class="py-2 text-xs font-bold rounded-lg transition-all">평일</button>
@@ -1139,12 +1142,21 @@
       document.getElementById("share-note").value = state.notes[state.student] || "";
     }
 
+    function kstToday() {
+      return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+    }
+
+    function renderReview() {
+      if (window.ReviewCard) ReviewCard.mount({ container: document.getElementById("review-slot"), state, saveState });
+    }
+
     function renderAll() {
       applyTheme();
       renderTabs();
       populateCodeSelects();
       renderSummary();
       renderChecklist();
+      renderReview();
       renderTutor();
       renderShare();
     }
@@ -1217,7 +1229,7 @@
       const code = document.getElementById("err-code").value;
       const memo = document.getElementById("err-memo").value.trim();
       state.errors[state.student].unshift({
-        id: "err_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
+        id: "err_" + Date.now() + "_" + Math.floor(Math.random() * 1000), date: kstToday(),
         code,
         type: state.errType,
         memo,
@@ -1316,7 +1328,7 @@
       const errs = state.errors[state.student];
       data.items.forEach(it => {
         errs.unshift({
-          id: "err_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
+          id: "err_" + Date.now() + "_" + Math.floor(Math.random() * 1000), date: kstToday(),
           code: it.conceptCode,
           type: it.result === "★" ? "star" : "tri",
           memo: ("📸 " + it.no + "번 · " + it.explanation).slice(0, 120),
@@ -1356,7 +1368,7 @@
     // 공유 폴더 문제: 틀린 문제를 오답 기록장에 저장
     function saveProblemWrong(data) {
       state.errors[state.student].unshift({
-        id: "err_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
+        id: "err_" + Date.now() + "_" + Math.floor(Math.random() * 1000), date: kstToday(),
         code: data.conceptCode || "[기타-0]",
         type: "tri",
         memo: ("📚 " + data.problem + " · 내 답 " + data.myAnswer + " / 정답 " + data.answer).slice(0, 120),
@@ -1375,7 +1387,7 @@
     // 모르는 거 질문하기: 질문 1건을 오답·복습 노트에 저장
     function saveQuestionNote(data) {
       state.errors[state.student].unshift({
-        id: "err_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
+        id: "err_" + Date.now() + "_" + Math.floor(Math.random() * 1000), date: kstToday(),
         code: data.conceptCode || "[기타-0]",
         type: "tri",
         memo: ("❓ " + data.question + " · " + String(data.answer || "").slice(0, 60)).slice(0, 120),

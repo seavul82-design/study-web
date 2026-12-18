@@ -624,6 +624,30 @@
         </div>`;
       }).join("");
 
+      // 마감 이후 채점(시간외): 날짜·학생 단위로 묶어 [시간 외 예외 인정] 토글 표시
+      const lateGroups = {};
+      (j.rows || []).forEach(r => {
+        if (r.status !== "시간외" && r.status !== "예외인정") return;
+        const k = r.date + "|" + r.student;
+        const g = lateGroups[k] || (lateGroups[k] = { date: r.date, student: r.student, count: 0, original: 0, late: false });
+        g.count++;
+        g.original += Number(r.original) || 0;
+        if (r.status === "시간외") g.late = true;
+      });
+      const lateBlock = Object.keys(lateGroups).length ? `<div class="space-y-2">
+          <p class="text-xs font-bold text-slate-700">마감 이후 채점 (시간외)</p>
+          ${Object.values(lateGroups).map(g => {
+            const meta = STUDENT_META[g.student] || { label: g.student };
+            return `<div class="flex items-center justify-between gap-2 p-2.5 rounded-lg border border-slate-200 bg-white">
+              <div class="min-w-0">
+                <p class="text-xs font-bold text-slate-800">${escapeHtml(g.date)} · ${escapeHtml(meta.label)}</p>
+                <p class="text-[11px] text-slate-500">${g.count}문항 · 원래 배정 ${won(g.original)} · ${g.late ? "시간외 0원" : "예외 인정됨"}</p>
+              </div>
+              <button type="button" class="exc-btn shrink-0 text-xs font-bold px-2.5 py-1.5 rounded-md ${g.late ? "bg-amber-50 text-amber-800 border border-amber-200" : "bg-slate-100 text-slate-700 border border-slate-200"}" data-date="${escapeHtml(g.date)}" data-student="${escapeHtml(g.student)}" data-mode="${g.late ? "grant" : "revoke"}">${g.late ? "[시간 외 예외 인정]" : "예외 인정 취소"}</button>
+            </div>`;
+          }).join("")}
+        </div>` : "";
+
       const rows = (j.rows || []).slice().sort((a, b) => (b.date < a.date ? -1 : b.date > a.date ? 1 : 0));
       const detail = rows.length ? rows.map(r => {
         const meta = STUDENT_META[r.student] || { label: r.student };
@@ -646,6 +670,7 @@
             <span class="text-[11px] text-slate-500">이번 주 시작 ${monday} · 월~금 3,000원/일</span>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">${cards}</div>
+          ${lateBlock}
           <details>
             <summary class="text-xs font-bold text-slate-700 cursor-pointer">문항별 배정·획득 내역 보기</summary>
             <div class="overflow-x-auto mt-2">
@@ -659,6 +684,21 @@
             </div>
           </details>
         </section>`;
+
+      // 예외 인정 버튼: 부모 토큰으로 reward_exception 호출 후 다시 불러옵니다.
+      slot.querySelectorAll(".exc-btn").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          btn.disabled = true;
+          try {
+            await fetch(CFG.syncUrl, {
+              method: "POST",
+              headers: { "Content-Type": "text/plain;charset=utf-8" },
+              body: JSON.stringify({ token: CFG.token, action: "reward_exception", date: btn.dataset.date, student: btn.dataset.student, mode: btn.dataset.mode })
+            });
+          } catch (e) { /* 실패하면 다시 불러오기에서 상태가 그대로 보입니다 */ }
+          loadRewards();
+        });
+      });
     }
   </script>
 </body>

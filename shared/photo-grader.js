@@ -256,12 +256,13 @@
         headers: { "Content-Type": "text/plain;charset=utf-8" },
         body: JSON.stringify({
           token: CFG.token, action: "grade_reward", student: opts.student, date: today, subject: R.subject,
-          items: R.items.map(function (it) { return { no: it.no, result: it.result, level: it.level, subject: it.subject, printed: it.printed === true }; })
+          items: R.items.map(function (it) { return { no: it.no, result: it.result, level: it.level, subject: it.subject, printed: it.printed === true, concept: it.conceptCode || "" }; })
         })
       }).then(function (res) { return res.json(); })
         .then(function (j) {
           if (state.result !== R) return;
           R.rewardTotal = j && j.ok ? j.batchEarned : 0;
+          R.late = !!(j && j.ok && j.late);
           drawResult();
         })
         .catch(function () {
@@ -363,6 +364,7 @@
       resultEl.innerHTML =
         '<div class="rounded-xl bg-amber-50 border border-amber-200 p-4 text-center">' +
           '<p class="text-[11px] font-bold text-amber-800">이번 채점 획득 상금</p>' +
+          (R.late ? '<p class="text-[11px] font-semibold text-rose-700 mt-1">마감 시간이 지나 이번 채점은 상금 0원입니다 (해설·복습은 정상)</p>' : '') +
           '<p class="text-3xl font-extrabold text-amber-900 mt-1" id="pg-earned">' + (R.rewardTotal == null ? "계산 중…" : won(earned)) + '</p>' +
         '</div>' +
         '<div class="rounded-lg bg-slate-50 border border-slate-200 p-2.5">' +

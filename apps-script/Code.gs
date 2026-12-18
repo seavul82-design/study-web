@@ -43,6 +43,7 @@ function doPost(e) {
 
   if (body.action === "grade_reward") return rewardGrade_(body);   // rewards.gs
   if (body.action === "reward_recalc") return rewardRecalc_();   // rewards.gs
+  if (body.action === "reward_exception") return rewardException_(body);   // rewards.gs (시간외 예외 인정)
 
   var payload = body.payload || {};
   if (payload.type !== "study_sync_v1" || !ALLOWED_STUDENTS[payload.student] || !payload.date) {
