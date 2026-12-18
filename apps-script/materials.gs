@@ -4,6 +4,7 @@
  * - 학생 앱: GET ?action=materials&student=s1|s2|s3&token=...
  * - 부모 앱: GET ?action=materials&student=parent&token=...  (전체 목록)
  * - 파일 이름 규칙:
+ *     "학생1·2·3" 또는 "통합" 포함 → 학생 1·2·3 모두 (부모 목록 포함)
  *     "학생N용" 포함 → 학생 N 만
  *     "서경초5" 포함 → 학생 3 (서경초 5학년 자료)
  *     "반월중1" 포함 → 학생 1, 2 (공통 자료)
@@ -13,6 +14,8 @@
 var MATERIAL_ROOT_ID = "18ekKD5PmZkqzj_WNKsGiGu-Jxepn9kWx";
 
 function materialTargets_(name) {
+  // 학생 1·2·3 통합 PDF (예: "2026-12-19~21_학생1·2·3_주말월요학습.pdf", "…통합….pdf") → 학생 1·2·3 모두
+  if (/학생\s*1\s*[·.,\/]\s*2\s*[·.,\/]\s*3/.test(name) || name.indexOf("통합") >= 0) return ["s1", "s2", "s3"];
   var m = name.match(/학생([123])/);
   if (m) return ["s" + m[1]];
   if (name.indexOf("서경초5") >= 0) return ["s3"];
