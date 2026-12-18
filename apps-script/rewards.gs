@@ -11,7 +11,7 @@
 var REWARD_SHEET = "reward_table";
 var REWARD_HEADER = ["날짜", "학생", "문항번호", "과목", "난이도", "배정금액", "판정", "기록시각", "개념코드", "상태", "원배정금액"];
 var REWARD_TABLE_ID = "1D9ACab8Kfi2bBnq7HzdLCoPOBvUdgNLEU0-toFkKydg";   // 비공개_상금백데이터_2026-12-17_18 (소유자만 열람)
-var REWARD_START_DATE = "2026-12-21";   // 마감·시간외 규칙 적용 시작일
+var REWARD_START_DATE = "2026-12-18";   // 마감·시간외 규칙 적용 시작일 (12/17 이전 기록은 그대로)
 var DEADLINE_ = { s1: "23:00", s2: "23:00", s3: "22:00" };
 var LEVEL_WEIGHT_ = { L1: 1, L2: 2, L3: 3 };
 var SUBJECT_MAP_ = { "수학": "수학", "영어": "영어", "국어": "국어", "과학": "과학", "사회": "사회", "역사": "사회", "일일점검": "일일점검" };
