@@ -27,6 +27,7 @@ function doGet(e) {
   if (!isAuthorized_(p.token)) return json_({ ok: false, error: "unauthorized" });
   if (p.action === "ping") return json_({ ok: true, time: new Date().toISOString() });
   if (p.action === "list") return json_({ ok: true, records: listRecords_() });
+  if (p.action === "checklist") return json_(checklistList_(p.from || "", p.to || ""));   // checklist.gs
   if (p.action === "problems") return json_({ ok: true, problems: listProblems_(p.student) });   // problems.gs
   if (p.action === "rewards") return json_(Object.assign({ ok: true }, rewardReport_()));   // rewards.gs
   return json_({ ok: false, error: "unknown action" });
@@ -44,6 +45,8 @@ function doPost(e) {
   if (body.action === "grade_reward") return rewardGrade_(body);   // rewards.gs
   if (body.action === "reward_recalc") return rewardRecalc_();   // rewards.gs
   if (body.action === "reward_exception") return rewardException_(body);   // rewards.gs (시간외 예외 인정)
+  if (body.action === "checklist_save") return checklistSave_(body);   // checklist.gs
+  if (body.action === "checklist_set") return checklistSet_(body);   // checklist.gs
 
   var payload = body.payload || {};
   if (payload.type !== "study_sync_v1" || !ALLOWED_STUDENTS[payload.student] || !payload.date) {

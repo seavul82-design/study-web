@@ -44,10 +44,25 @@ const RESPONSE_SCHEMA = {
       }
     },
     needsVideo: { type: "BOOLEAN" },
-    videoTopic: { type: "STRING" }
+    videoTopic: { type: "STRING" },
+    checklist: {
+      type: "OBJECT",
+      properties: {
+        visible: { type: "BOOLEAN" },
+        startPrep: { type: "BOOLEAN" },
+        phoneTimer: { type: "BOOLEAN" },
+        timeLog: { type: "BOOLEAN" },
+        videoBlank: { type: "BOOLEAN" },
+        closing: { type: "BOOLEAN" }
+      },
+      required: ["visible", "startPrep", "phoneTimer", "timeLog", "videoBlank", "closing"]
+    }
   },
-  required: ["subject", "summary", "totalCount", "correctCount", "items", "needsVideo", "videoTopic"]
+  required: ["subject", "summary", "totalCount", "correctCount", "items", "needsVideo", "videoTopic", "checklist"]
 };
+
+// 습관·체크리스트 5항목 (항목당 2점, 합계 10점)
+const CHECK_KEYS = ["startPrep", "phoneTimer", "timeLog", "videoBlank", "closing"];
 
 function systemPrompt(gradeLabel) {
   return [
@@ -63,6 +78,7 @@ function systemPrompt(gradeLabel) {
     "코드가 없으면 문제 유형으로 판단해 level 을 쓰세요: L1 = 기초·단순 암기·기본 계산 / L2 = 표준 유형·독해·개념 적용 / L3 = 서술형·영작·복합 응용·다음 학년 맛보기.",
     "각 문항의 과목을 subject 에 쓰세요(수학·영어·국어·과학·사회·역사 중 하나). 한 사진에 여러 과목이 섞일 수 있습니다.",
     "금액은 절대 쓰지 마세요.",
+    "checklist: 사진에 학습 체크박스(□ 시작 전 3분 준비 / 휴대폰 격리·타이머 / 시간 기록 시작·종료 / 영상 빈칸 미션 / 마무리 2분)가 보이면 visible=true 로 하고, 각 항목이 체크(■, ✓, X 표시 등)됐으면 true, 빈칸이면 false 로 쓰세요. 체크박스가 사진에 없거나 판독할 수 없으면 visible=false 와 모든 항목 false 로 쓰세요. 추측하지 마세요.",
     "studentAnswer 에는 학생이 사진에 적은 답을 그대로 옮기세요. 보이지 않으면 '판독불가'라고 쓰세요.",
     "confidence 는 학생 답을 얼마나 확실히 읽었는지: 높음 / 보통 / 낮음 중 하나로 쓰세요.",
     "반드시 지정된 JSON 형식으로만 답하세요."
@@ -125,8 +141,17 @@ function validateResult(r) {
     correctCount: correct,
     items,
     needsVideo: !!r.needsVideo,
-    videoTopic: String(r.videoTopic || "").slice(0, 40)
+    videoTopic: String(r.videoTopic || "").slice(0, 40),
+    checklist: validateChecklist(r.checklist)
   };
+}
+
+function validateChecklist(c) {
+  const visible = !!(c && c.visible);
+  const items = {};
+  CHECK_KEYS.forEach(k => { items[k] = visible && !!(c && c[k] === true); });
+  const score = visible ? CHECK_KEYS.filter(k => items[k]).length * 2 : null;
+  return { visible, items, score };
 }
 
 async function callGemini(env, body, signal) {

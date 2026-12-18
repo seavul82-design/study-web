@@ -133,6 +133,8 @@
 
     <!-- 주간 상금 백데이터 (loadRewards에서 채움) -->
     <div id="rewards-slot"></div>
+    <!-- 주간 습관 체크 정산 (일일 10점, loadChecklist에서 채움) -->
+    <div id="checklist-slot"></div>
 
     <!-- Daily History & Timeline -->
     <section class="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
@@ -585,6 +587,80 @@
     if (window.Materials) {
       Materials.mount({ container: document.getElementById("materials-slot"), student: "parent" });
       loadRewards();
+      loadChecklist();
+    }
+
+    // 주간 습관 체크 정산 (일일 10점 = 5항목 × 2점). 사진 채점 인식값을 보여 주고, 부모가 정정할 수 있습니다.
+    const CHECK_ITEMS = [
+      ["startPrep", "시작 전 3분 준비"], ["phoneTimer", "휴대폰 격리·타이머"], ["timeLog", "학습 시간 기록"],
+      ["videoBlank", "영상 빈칸 미션"], ["closing", "2분 마무리"]
+    ];
+    async function loadChecklist() {
+      const slot = document.getElementById("checklist-slot");
+      const CFG = window.STUDY_CONFIG || {};
+      if (!CFG.syncUrl || !CFG.token) { slot.innerHTML = ""; return; }
+      const kst = new Date(Date.now() + 9 * 3600 * 1000);
+      const dow = (kst.getUTCDay() + 6) % 7;
+      const days = [...Array(7)].map((_, i) => new Date(kst.getTime() - dow * 86400000 + i * 86400000).toISOString().slice(0, 10));
+      const from = days[0], to = days[6];
+      slot.innerHTML = `<p class="text-xs text-slate-400">습관 체크를 불러오는 중…</p>`;
+      let j = null;
+      try {
+        const res = await fetch(CFG.syncUrl + "?action=checklist&from=" + from + "&to=" + to + "&token=" + encodeURIComponent(CFG.token));
+        j = await res.json();
+      } catch (e) { j = null; }
+      if (!j || !j.ok) { slot.innerHTML = `<p class="text-xs text-rose-700">습관 체크를 불러오지 못했습니다.</p>`; return; }
+      const rows = j.rows || [];
+      const find = (s, d) => rows.find(r => r.student === s && r.date === d);
+      const dayLabel = ["월", "화", "수", "목", "금", "토", "일"];
+      const students = ["s1", "s2", "s3"];
+      const head = days.map((d, i) => `<th class="px-1.5 py-1 text-center">${dayLabel[i]} ${d.slice(5)}</th>`).join("");
+      const body = students.map(s => {
+        const meta = (typeof STUDENT_META !== "undefined" && STUDENT_META[s]) || { label: s };
+        let total = 0;
+        const cells = days.map(d => {
+          const r = find(s, d);
+          if (r) total += r.score || 0;
+          const txt = r ? `${r.score}점` : "–";
+          const src = r ? (r.source === "manual" ? "정정" : "AI") : "";
+          return `<td class="px-1 py-1 text-center"><button type="button" class="ck-cell w-full rounded-md border border-slate-200 px-1.5 py-1 text-xs ${r ? "bg-white" : "bg-slate-50 text-slate-400"}" data-student="${s}" data-date="${d}">${txt} <span class="text-[10px] text-slate-400">${src}</span></button></td>`;
+        }).join("");
+        return `<tr><td class="px-2 py-1 text-xs font-bold text-slate-800 whitespace-nowrap">${escapeHtml(meta.label)}</td>${cells}<td class="px-2 py-1 text-xs font-extrabold text-blue-700 text-center">${total}점</td></tr>`;
+      }).join("");
+      slot.innerHTML = `<section class="bg-white rounded-xl border border-slate-200 p-3.5 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold text-slate-800">주간 습관 체크 정산 (일일 10점)</h2>
+          <span class="text-[11px] text-slate-500">${from} ~ ${to}</span>
+        </div>
+        <div class="overflow-x-auto"><table class="w-full text-left"><thead><tr class="text-[11px] text-slate-500"><th class="px-2 py-1">학생</th>${head}<th class="px-2 py-1 text-center">주간 합계</th></tr></thead><tbody>${body}</tbody></table></div>
+        <p class="text-[11px] text-slate-500">칸을 누르면 5개 항목을 확인·정정할 수 있습니다. AI = 사진 인식, 정정 = 부모 수정(AI가 덮어쓰지 않음). 빈 칸(–)은 사진 채점 기록이 없는 날입니다.</p>
+        <div id="ck-editor"></div>
+      </section>`;
+      slot.querySelectorAll(".ck-cell").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const s = btn.dataset.student, d = btn.dataset.date;
+          const r = find(s, d) || { items: {} };
+          const meta = (typeof STUDENT_META !== "undefined" && STUDENT_META[s]) || { label: s };
+          document.getElementById("ck-editor").innerHTML = `<div class="p-3 rounded-lg border border-blue-200 bg-blue-50/40 space-y-2">
+            <p class="text-xs font-bold text-slate-800">${escapeHtml(meta.label)} · ${escapeHtml(d)} 체크 정정</p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">${CHECK_ITEMS.map(([k, t]) => `<label class="flex items-center gap-2 text-xs text-slate-700"><input type="checkbox" data-k="${k}" ${r.items && r.items[k] ? "checked" : ""} class="rounded text-blue-600"> ${t} (2점)</label>`).join("")}</div>
+            <div class="flex gap-2">
+              <button type="button" id="ck-save" class="text-xs font-bold text-white bg-blue-700 rounded-md px-3 py-1.5">저장 (부모 정정)</button>
+              <button type="button" id="ck-cancel" class="text-xs font-bold text-slate-600 bg-white border border-slate-200 rounded-md px-3 py-1.5">닫기</button>
+            </div>
+          </div>`;
+          document.getElementById("ck-cancel").onclick = () => { document.getElementById("ck-editor").innerHTML = ""; };
+          document.getElementById("ck-save").onclick = async () => {
+            const items = {};
+            document.querySelectorAll("#ck-editor input[data-k]").forEach(i => { items[i.dataset.k] = i.checked; });
+            try {
+              await fetch(CFG.syncUrl, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
+                body: JSON.stringify({ token: CFG.token, action: "checklist_set", student: s, date: d, items }) });
+            } catch (e) { /* 아래에서 다시 불러와 상태를 확인합니다 */ }
+            loadChecklist();
+          };
+        });
+      });
     }
 
     // 주간 상금 백데이터 (부모 전용). Apps Script rewards 액션으로 reward_table을 읽습니다.

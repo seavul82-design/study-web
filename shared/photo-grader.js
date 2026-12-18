@@ -237,11 +237,28 @@
     }
 
     function renderResult(r) {
-      state.result = { subject: r.subject, summary: r.summary, needsVideo: r.needsVideo, videoTopic: r.videoTopic, items: initItems(r) };
+      state.result = { subject: r.subject, summary: r.summary, needsVideo: r.needsVideo, videoTopic: r.videoTopic, items: initItems(r), checklist: r.checklist || null };
       state.saved = false;
       setStatus("채점 완료. 읽은 답을 확인해 주세요.", "ok");
       drawResult();
       fetchReward();
+      saveChecklist(state.result);
+    }
+
+    // 습관 체크리스트(5항목 × 2점 = 10점): 사진에 체크박스가 보일 때만 저장합니다. 부모가 정정한 값은 덮어쓰지 않습니다.
+    function saveChecklist(R) {
+      var C = R && R.checklist;
+      if (!C || !C.visible || !CFG.syncUrl || !CFG.token) return;
+      var today = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+      fetch(CFG.syncUrl, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ token: CFG.token, action: "checklist_save", student: opts.student, date: today, items: C.items })
+      }).then(function (res) { return res.json(); })
+        .then(function (j) {
+          if (j && j.ok) setStatus("오늘 습관 체크 " + (C.score || 0) + "/10 점 기록 (AI 인식, 부모 확인 가능)", "ok");
+        })
+        .catch(function () { /* 저장 실패해도 채점 결과는 그대로 보입니다 */ });
     }
 
     // 획득 상금 총액은 서버(Apps Script)에서만 계산합니다. 문항별 금액은 받지 않습니다.
