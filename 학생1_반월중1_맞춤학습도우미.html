@@ -678,14 +678,25 @@
           s3: []
         }
       };
+      const todayKst = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+      const dayIdx = new Date(todayKst + "T00:00:00Z").getUTCDay();
+      const defaultRoutine = dayIdx === 6 ? "sat" : dayIdx === 0 ? "sun" : "weekday";
+      const keepTodayTl = arr => (Array.isArray(arr) ? arr : []).filter(t => {
+        const m = /^tl_(\d{13})$/.exec(String(t && t.id || ""));
+        if (!m) return true;
+        return new Date(Number(m[1]) + 9 * 3600 * 1000).toISOString().slice(0, 10) === todayKst;
+      });
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return defaults;
+        if (!raw) return { ...defaults, routine: defaultRoutine, lastDate: todayKst };
         const parsed = JSON.parse(raw);
+        const dayChanged = !!(parsed.lastDate && parsed.lastDate !== todayKst);
         return {
           ...defaults,
           ...parsed,
-          checks: {
+          lastDate: todayKst,
+          routine: dayChanged ? defaultRoutine : (parsed.routine || defaultRoutine),
+          checks: dayChanged ? defaults.checks : {
             s1: { weekday: {}, sat: {}, sun: {}, ...(parsed.checks?.s1 || {}) },
             s2: { weekday: {}, sat: {}, sun: {}, ...(parsed.checks?.s2 || {}) },
             s3: { weekday: {}, sat: {}, sun: {}, ...(parsed.checks?.s3 || {}) }
@@ -695,19 +706,19 @@
             s2: Array.isArray(parsed.errors?.s2) ? parsed.errors.s2 : [],
             s3: Array.isArray(parsed.errors?.s3) ? parsed.errors.s3 : []
           },
-          notes: {
+          notes: dayChanged ? defaults.notes : {
             s1: parsed.notes?.s1 || "",
             s2: parsed.notes?.s2 || "",
             s3: parsed.notes?.s3 || ""
           },
           timelines: {
-            s1: Array.isArray(parsed.timelines?.s1) ? parsed.timelines.s1 : [],
-            s2: Array.isArray(parsed.timelines?.s2) ? parsed.timelines.s2 : [],
-            s3: Array.isArray(parsed.timelines?.s3) ? parsed.timelines.s3 : []
+            s1: keepTodayTl(parsed.timelines?.s1),
+            s2: keepTodayTl(parsed.timelines?.s2),
+            s3: keepTodayTl(parsed.timelines?.s3)
           }
         };
       } catch (e) {
-        return defaults;
+        return { ...defaults, routine: defaultRoutine, lastDate: todayKst };
       }
     }
 

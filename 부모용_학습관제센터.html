@@ -386,12 +386,24 @@
       };
     }
 
+    // 타임라인 항목 중 다른 날짜(구기록 누적분) 타임스탬프를 제외하고 해당 날짜 기록만 반환
+    function filterTimelinesForDate(rec) {
+      const arr = rec && Array.isArray(rec.timeline) ? rec.timeline : [];
+      const target = rec && rec.date ? String(rec.date) : "";
+      if (!target) return arr;
+      return arr.filter(t => {
+        const m = /^tl_(\d{13})$/.exec(String(t && t.id || ""));
+        if (!m) return true;
+        return new Date(Number(m[1]) + 9 * 3600 * 1000).toISOString().slice(0, 10) === target;
+      });
+    }
+
     function getStudentWeekStats(studentId, range) {
       const recs = state.records.filter(r => r.student === studentId && r.date >= range.monday && r.date <= range.sunday);
       const avgRate = recs.length
         ? Math.round(recs.reduce((s, r) => s + (Number(r.completionPct) || 0), 0) / recs.length)
         : 0;
-      const sessions = recs.reduce((s, r) => s + (Array.isArray(r.timeline) ? r.timeline.length : 0), 0);
+      const sessions = recs.reduce((s, r) => s + filterTimelinesForDate(r).length, 0);
       const unresolved = recs.flatMap(r => Array.isArray(r.errors) ? r.errors.filter(e => !e.resolved) : []);
       const star = unresolved.filter(e => e.type === "star").length;
       const tri = unresolved.filter(e => e.type === "tri").length;
@@ -870,7 +882,7 @@
 
       // Weekly Timeline & Daily Cards
       const histHtml = stats.recs.length ? stats.recs.map(r => {
-        const tl = Array.isArray(r.timeline) ? r.timeline : [];
+        const tl = filterTimelinesForDate(r);
         const errs = Array.isArray(r.errors) ? r.errors.filter(e => !e.resolved) : [];
         const qs = Array.isArray(r.questions) ? r.questions : [];
         return `
@@ -982,7 +994,7 @@
       const ckScore = b.checklist ? (Number(b.checklist.score) || 0) : null;
       const ckSrc = b.checklist ? (b.checklist.source === "manual" ? "부모 정정" : "AI 인식") : "미기록";
 
-      const tl = b.record && Array.isArray(b.record.timeline) ? b.record.timeline : [];
+      const tl = filterTimelinesForDate(b.record);
       const errs = b.record && Array.isArray(b.record.errors) ? b.record.errors : [];
       const qs = b.record && Array.isArray(b.record.questions) ? b.record.questions : [];
 
