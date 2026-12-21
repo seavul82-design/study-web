@@ -7,7 +7,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="부모용 학습관제" />
-  <meta name="theme-color" content="#0f172a" />
+  <meta name="theme-color" content="#111827" />
   <link rel="manifest" href="manifest-parent.json" />
   <link rel="apple-touch-icon" href="icons/parent-180.png" />
   <title>부모용 학습 관제 센터 (학생 1·2·3)</title>
@@ -17,9 +17,10 @@
     html, body {
       font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", "Inter", sans-serif;
       -webkit-tap-highlight-color: transparent;
-      background-color: #f1f5f9;
-      color: #0f172a;
+      background-color: #f3f4f6;
+      color: #111827;
     }
+    .tabular { font-variant-numeric: tabular-nums; }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     .toast-anim { transition: opacity 0.2s ease, transform 0.2s ease; }
@@ -38,14 +39,14 @@
 </head>
 <body class="min-h-screen antialiased pb-12">
   <!-- Header -->
-  <header class="sticky top-0 z-30 bg-slate-900 text-white shadow-md">
-    <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+  <header class="sticky top-0 z-30 bg-[#111827] text-white shadow-md">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2.5">
       <div class="min-w-0">
         <p class="text-[11px] text-slate-300 font-medium">화성 반월중 1학년 (학생 1·2) · 화성 서경초 5학년 (학생 3)</p>
         <h1 class="text-base sm:text-lg font-extrabold truncate">부모용 학습 관제 센터</h1>
       </div>
-      <div class="flex items-center gap-2 shrink-0">
-        <button id="btn-open-import" type="button" class="px-3 py-1.5 text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white rounded-lg transition active:scale-95">
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="btn-open-import" type="button" class="px-2.5 py-1.5 text-xs font-bold bg-teal-600 hover:bg-teal-500 text-white rounded-lg transition active:scale-95">
           + 기록 가져오기
         </button>
         <button id="btn-load-sample" type="button" class="px-2.5 py-1.5 text-xs font-semibold bg-slate-700 hover:bg-slate-600 text-slate-100 rounded-lg transition">
@@ -55,95 +56,58 @@
     </div>
   </header>
 
-  <main class="max-w-5xl mx-auto px-4 pt-4 space-y-4">
-    <!-- Filter Bar -->
-    <div class="flex flex-wrap items-center justify-between gap-2 bg-white p-2.5 rounded-xl border border-slate-200">
-      <div id="student-filter" class="flex gap-1.5 overflow-x-auto no-scrollbar">
-        <button type="button" data-filter="all" class="sf-btn px-3 py-1.5 text-xs font-bold rounded-lg transition">전체 보기</button>
-        <button type="button" data-filter="s1" class="sf-btn px-3 py-1.5 text-xs font-bold rounded-lg transition">학생 1 (중1)</button>
-        <button type="button" data-filter="s2" class="sf-btn px-3 py-1.5 text-xs font-bold rounded-lg transition">학생 2 (중1)</button>
-        <button type="button" data-filter="s3" class="sf-btn px-3 py-1.5 text-xs font-bold rounded-lg transition">학생 3 (초5)</button>
+  <main class="max-w-5xl mx-auto px-3.5 sm:px-4 pt-3.5 space-y-4">
+    <!-- Top Unified Navigation & Week Bar -->
+    <section class="bg-white rounded-2xl border border-slate-200 p-3 space-y-2.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <!-- Scope Tabs -->
+        <div id="student-filter" class="flex gap-1.5 overflow-x-auto no-scrollbar">
+          <button type="button" data-filter="all" class="sf-btn px-3 py-1.5 text-xs font-bold rounded-lg transition whitespace-nowrap">전체 써머리</button>
+          <button type="button" data-filter="s1" class="sf-btn px-3 py-1.5 text-xs font-bold rounded-lg transition whitespace-nowrap">학생 1 (중1)</button>
+          <button type="button" data-filter="s2" class="sf-btn px-3 py-1.5 text-xs font-bold rounded-lg transition whitespace-nowrap">학생 2 (중1)</button>
+          <button type="button" data-filter="s3" class="sf-btn px-3 py-1.5 text-xs font-bold rounded-lg transition whitespace-nowrap">학생 3 (초5)</button>
+        </div>
+
+        <!-- Integrated Week Controls -->
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span id="week-range-label" class="text-xs font-bold text-slate-700 tabular mr-1"></span>
+          <button type="button" id="wk-prev" class="text-xs font-bold px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 active:scale-95">◀ 이전 주</button>
+          <button type="button" id="wk-last" class="text-xs font-bold px-2.5 py-1 rounded-lg border transition active:scale-95">지난주</button>
+          <button type="button" id="wk-this" class="text-xs font-bold px-2.5 py-1 rounded-lg border transition active:scale-95">이번 주</button>
+          <button type="button" id="wk-next" class="text-xs font-bold px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 active:scale-95">다음 주 ▶</button>
+        </div>
       </div>
-      <div class="flex items-center gap-2 text-xs text-slate-500">
-        <span id="record-count-label">누적 기록 0건</span>
-        <button id="btn-open-clear" type="button" class="text-slate-400 hover:text-rose-600 font-semibold">전체 초기화</button>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-[11px] text-slate-500">
+        <span id="mode-helper-text">전체 보기: 주별 핵심 써머리 및 7일 활동 히트맵 · 학생이나 요일 칸을 누르면 상세로 이동합니다.</span>
+        <div class="flex items-center gap-2.5 shrink-0">
+          <span id="record-count-label">누적 기록 0건</span>
+          <button id="btn-refresh-all" type="button" class="text-teal-700 hover:text-teal-800 font-bold">↻ 새로고침</button>
+          <button id="btn-open-clear" type="button" class="text-slate-400 hover:text-rose-600 font-semibold">전체 초기화</button>
+        </div>
       </div>
-    </div>
+    </section>
 
     <!-- Empty Onboarding Notice -->
-    <div id="empty-banner" class="hidden bg-amber-50 border border-amber-200 rounded-xl p-4 text-xs text-amber-900 leading-relaxed flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div id="empty-banner" class="hidden bg-amber-50 border border-amber-200 rounded-xl p-3.5 text-xs text-amber-900 leading-relaxed flex flex-col sm:flex-row sm:items-center justify-between gap-3">
       <div>
         <p class="font-bold text-sm mb-0.5">아직 누적된 학습 기록이 없습니다.</p>
-        <p>별도 서버 없이 각 기기에 저장되므로, 학생용 앱의 <strong>[부모님 공유] → [부모앱용 데이터 코드 복사]</strong>로 받은 코드를 오른쪽 위 <strong>[+ 기록 가져오기]</strong>에 붙여 넣으면 이 화면에 계속 쌓입니다. 먼저 화면 구성을 보시려면 <strong>샘플 체험</strong>을 눌러보세요.</p>
+        <p>자동 동기화 중이거나, 학생 앱의 <strong>[부모님 공유] → [부모앱용 데이터 코드 복사]</strong>로 받은 코드를 오른쪽 위 <strong>[+ 기록 가져오기]</strong>에 붙여 넣으면 이 화면에 쌓입니다.</p>
       </div>
-      <button id="btn-banner-sample" type="button" class="shrink-0 px-3 py-2 text-xs font-bold bg-amber-500 hover:bg-amber-400 text-white rounded-lg transition">체험용 샘플 불러오기</button>
+      <button id="btn-banner-sample" type="button" class="shrink-0 px-3 py-2 text-xs font-bold bg-amber-600 hover:bg-amber-500 text-white rounded-lg transition">체험용 샘플 불러오기</button>
     </div>
 
-    <!-- KPI Cards -->
-    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-      <div class="bg-white rounded-xl border border-slate-200 p-4">
-        <p class="text-xs text-slate-500 font-medium">평균 완료율</p>
-        <p id="kpi-rate" class="text-2xl font-extrabold text-slate-900 mt-1">0%</p>
-        <p id="kpi-rate-sub" class="text-[11px] text-slate-400 mt-0.5">기록된 날짜 기준</p>
-      </div>
-      <div class="bg-white rounded-xl border border-slate-200 p-4">
-        <p class="text-xs text-slate-500 font-medium">누적 학습 기록</p>
-        <p id="kpi-days" class="text-2xl font-extrabold text-blue-700 mt-1">0회</p>
-        <p class="text-[11px] text-slate-400 mt-0.5">총 타임라인 세션 <span id="kpi-sessions">0</span>건</p>
-      </div>
-      <div class="bg-white rounded-xl border border-slate-200 p-4">
-        <p class="text-xs text-slate-500 font-medium">미해결 ★ 개념 미숙</p>
-        <p id="kpi-star" class="text-2xl font-extrabold text-amber-600 mt-1">0개</p>
-        <p class="text-[11px] text-slate-400 mt-0.5">강의·보충 우선 대상</p>
-      </div>
-      <div class="bg-white rounded-xl border border-slate-200 p-4">
-        <p class="text-xs text-slate-500 font-medium">미해결 △ 실수</p>
-        <p id="kpi-tri" class="text-2xl font-extrabold text-sky-600 mt-1">0개</p>
-        <p class="text-[11px] text-slate-400 mt-0.5">재풀이로 해결 권장</p>
-      </div>
-    </section>
+    <!-- Main Dynamic Workspace (All Summary vs Student Calendar Detail) -->
+    <div id="workspace-root" class="space-y-4"></div>
 
-    <!-- Charts Row -->
-    <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-      <div class="bg-white rounded-xl border border-slate-200 p-4">
-        <h2 class="text-sm font-bold text-slate-800 mb-2">학생별 평균 학습 완료율 (%)</h2>
-        <div class="relative h-60">
-          <canvas id="chart-completion"></canvas>
-        </div>
-      </div>
-      <div class="bg-white rounded-xl border border-slate-200 p-4">
-        <h2 class="text-sm font-bold text-slate-800 mb-2">과목별 미해결 오답 분포 (★ 개념 / △ 실수)</h2>
-        <div class="relative h-60">
-          <canvas id="chart-errors"></canvas>
-        </div>
-      </div>
-    </section>
-
-    <!-- Weak Codes & Action Recommendation -->
-    <section class="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
-      <div class="flex items-center justify-between">
-        <h2 class="text-sm font-bold text-slate-800">취약 개념 코드 TOP (집중 보강 필요)</h2>
-        <span class="text-[11px] text-slate-500">반복되는 ★/△ 코드 순</span>
-      </div>
-      <div id="weak-codes-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
-    </section>
-
-    <!-- 학습 자료 PDF (shared/materials.js) -->
-    <div id="materials-slot"></div>
-
-    <!-- 주간 상금 백데이터 (loadRewards에서 채움) -->
-    <div id="rewards-slot"></div>
-    <!-- 주간 습관 체크 정산 (일일 10점, loadChecklist에서 채움) -->
-    <div id="checklist-slot"></div>
-
-    <!-- Daily History & Timeline -->
-    <section class="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
-      <div class="flex items-center justify-between">
-        <h2 class="text-sm font-bold text-slate-800">일자별 학습 타임라인 &amp; 상세 기록</h2>
-        <span class="text-[11px] text-slate-500">최신순</span>
-      </div>
-      <div id="history-list" class="space-y-3"></div>
-    </section>
+    <!-- Collapsible Learning Materials Drawer (shared/materials.js) -->
+    <details id="materials-drawer" class="bg-white rounded-2xl border border-slate-200 p-3.5">
+      <summary class="text-xs font-extrabold text-slate-800 cursor-pointer select-none flex items-center justify-between">
+        <span>📄 학습 자료 PDF 전체 목록 열기</span>
+        <span class="text-[11px] font-normal text-slate-500">눌러서 펼치기</span>
+      </summary>
+      <div id="materials-slot" class="mt-3"></div>
+    </details>
   </main>
 
   <!-- Import Modal -->
@@ -154,10 +118,10 @@
         <button id="btn-close-import" type="button" class="text-slate-400 hover:text-slate-600 text-sm px-2 py-1">✕</button>
       </div>
       <p class="text-xs text-slate-600 leading-relaxed">학생용 앱의 <strong>[부모님 공유] → [부모앱용 데이터 코드 복사]</strong> 버튼을 눌러 복사한 JSON 코드를 아래에 붙여 넣으세요. 같은 날짜·같은 학생의 기록은 최신 내용으로 자동 덮어쓰기 됩니다.</p>
-      <textarea id="import-textarea" rows="6" placeholder='{"type":"study_sync_v1","student":"s1", ...}' class="w-full text-xs font-mono bg-slate-50 border border-slate-300 rounded-xl p-3 focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+      <textarea id="import-textarea" rows="6" placeholder='{"type":"study_sync_v1","student":"s1", ...}' class="w-full text-xs font-mono bg-slate-50 border border-slate-300 rounded-xl p-3 focus:outline-none focus:ring-2 focus:ring-teal-500"></textarea>
       <div class="flex items-center justify-end gap-2">
         <button id="btn-cancel-import" type="button" class="px-4 py-2 text-xs font-bold text-slate-600 bg-slate-100 rounded-lg">취소</button>
-        <button id="btn-confirm-import" type="button" class="px-4 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-500 rounded-lg">누적 저장하기</button>
+        <button id="btn-confirm-import" type="button" class="px-4 py-2 text-xs font-bold text-white bg-teal-600 hover:bg-teal-500 rounded-lg">누적 저장하기</button>
       </div>
     </div>
   </div>
@@ -179,11 +143,20 @@
 
   <script>
     const STORAGE_KEY = "parent_study_dashboard_v1";
+    const STUDENT_KEYS = ["s1", "s2", "s3"];
     const STUDENT_META = {
-      s1: { name: "학생 1", label: "학생 1 (반월중1)", color: "#2563eb", badge: "bg-blue-50 text-blue-800 border-blue-200" },
-      s2: { name: "학생 2", label: "학생 2 (반월중1)", color: "#059669", badge: "bg-emerald-50 text-emerald-800 border-emerald-200" },
-      s3: { name: "학생 3", label: "학생 3 (서경초5)", color: "#4f46e5", badge: "bg-indigo-50 text-indigo-800 border-indigo-200" }
+      s1: { name: "학생 1", label: "학생 1 (반월중1)", grade: "반월중 1학년", color: "#1d4ed8", badge: "bg-blue-50 text-blue-800 border-blue-200" },
+      s2: { name: "학생 2", label: "학생 2 (반월중1)", grade: "반월중 1학년", color: "#047857", badge: "bg-emerald-50 text-emerald-800 border-emerald-200" },
+      s3: { name: "학생 3", label: "학생 3 (서경초5)", grade: "서경초 5학년", color: "#6d28d9", badge: "bg-violet-50 text-violet-800 border-violet-200" }
     };
+    const CHECK_ITEMS = [
+      ["startPrep", "시작 전 3분 준비"],
+      ["phoneTimer", "휴대폰 격리·타이머"],
+      ["timeLog", "학습 시간 기록"],
+      ["videoBlank", "영상 빈칸 미션"],
+      ["closing", "2분 마무리"]
+    ];
+    const DAY_LABELS = ["월", "화", "수", "목", "금", "토", "일"];
 
     const CODE_TO_SUBJECT = (code) => {
       if (!code) return "기타";
@@ -195,10 +168,65 @@
       return "기타";
     };
 
+    // Global state (declared before any call to prevent TDZ)
     let state = loadState();
-    let completionChart = null;
-    let errorChart = null;
+    let weekOffset = 0;            // 0 = 이번 주, -1 = 지난주 ...
+    let periodMode = "week";       // 개인별 보기: "week" | "day"
+    let selectedDate = kstToday(); // 개인별 일별 보기 선택 날짜
+    let showAllRewardRows = false; // 개인별 주간 문항표 전체 토글
+    let rewardData = null;         // Apps Script action=rewards 응답
+    let rewardLoading = false;
+    let rewardError = false;
+    const checklistCache = {};     // { "YYYY-MM-DD(monday)": rows[] }
+    const checklistLoading = {};   // { "YYYY-MM-DD(monday)": boolean }
+    let checklistError = false;
+    let detailChart = null;
     let toastTimer = null;
+
+    function kstNow() {
+      return new Date(Date.now() + 9 * 3600 * 1000);
+    }
+    function kstToday() {
+      return kstNow().toISOString().slice(0, 10);
+    }
+    function getWeekRange(offset) {
+      const kst = kstNow();
+      const dow = (kst.getUTCDay() + 6) % 7;
+      const monDate = new Date(Date.UTC(kst.getUTCFullYear(), kst.getUTCMonth(), kst.getUTCDate() - dow + (offset || 0) * 7));
+      const days = [...Array(7)].map((_, i) => new Date(monDate.getTime() + i * 86400000).toISOString().slice(0, 10));
+      return { monday: days[0], sunday: days[6], days };
+    }
+    function weekOffsetLabel(offset) {
+      if (offset === 0) return "이번 주";
+      if (offset === -1) return "지난주";
+      return `${Math.abs(offset)}주 전`;
+    }
+    function offsetForDate(dateStr) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dateStr || ""))) return 0;
+      const thisMon = new Date(getWeekRange(0).monday + "T00:00:00Z").getTime();
+      const target = new Date(dateStr + "T00:00:00Z").getTime();
+      const diffDays = Math.floor((target - thisMon) / 86400000);
+      return Math.min(0, Math.floor(diffDays / 7));
+    }
+    function shiftDate(dateStr, deltaDays) {
+      const t = new Date(dateStr + "T00:00:00Z").getTime() + deltaDays * 86400000;
+      const d = new Date(t).toISOString().slice(0, 10);
+      const today = kstToday();
+      return d > today ? today : d;
+    }
+    function dayNameOf(dateStr) {
+      const dt = new Date(dateStr + "T00:00:00Z");
+      const idx = (dt.getUTCDay() + 6) % 7;
+      return DAY_LABELS[idx] || "";
+    }
+    function won(n) {
+      return Math.round(Number(n) || 0).toLocaleString("ko-KR") + "원";
+    }
+    function shortWon(n) {
+      const v = Math.round(Number(n) || 0);
+      if (v <= 0) return "";
+      return v.toLocaleString("ko-KR") + "원";
+    }
 
     function loadState() {
       try {
@@ -213,24 +241,16 @@
         return { filter: "all", records: [] };
       }
     }
-
     function saveState() {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      } catch (e) {
-        // Ignore storage restrictions
-      }
+      } catch (e) { /* ignore */ }
     }
-
     function escapeHtml(str) {
-      return String(str)
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")
-        .replace(/'/g, "&#39;");
+      return String(str == null ? "" : str)
+        .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
     }
-
     function showToast(msg) {
       const el = document.getElementById("toast");
       el.textContent = msg;
@@ -243,196 +263,810 @@
       }, 2200);
     }
 
-    function getFilteredRecords() {
-      const list = state.filter === "all" ? state.records : state.records.filter(r => r.student === state.filter);
-      return [...list].sort((a, b) => (b.date || "").localeCompare(a.date || "") || (b.savedAt || 0) - (a.savedAt || 0));
+    /* ---------- Data Fetching (Apps Script) ---------- */
+    async function loadRewards(silent) {
+      const CFG = window.STUDY_CONFIG || {};
+      if (!CFG.syncUrl || !CFG.token) return;
+      rewardLoading = true;
+      rewardError = false;
+      if (!silent) renderDashboard();
+      try {
+        const res = await fetch(CFG.syncUrl + "?action=rewards&token=" + encodeURIComponent(CFG.token));
+        const j = await res.json();
+        if (j && j.ok) rewardData = j;
+        else rewardError = true;
+      } catch (e) {
+        rewardError = true;
+      }
+      rewardLoading = false;
+      renderDashboard();
     }
 
-    function renderFilterButtons() {
+    async function loadChecklistForWeek(offset, force) {
+      const CFG = window.STUDY_CONFIG || {};
+      if (!CFG.syncUrl || !CFG.token) return;
+      const range = getWeekRange(offset);
+      const key = range.monday;
+      if (!force && checklistCache[key]) return;
+      if (checklistLoading[key]) return;
+      checklistLoading[key] = true;
+      checklistError = false;
+      renderDashboard();
+      try {
+        const res = await fetch(
+          CFG.syncUrl + "?action=checklist&from=" + range.monday + "&to=" + range.sunday + "&token=" + encodeURIComponent(CFG.token)
+        );
+        const j = await res.json();
+        if (j && j.ok) checklistCache[key] = Array.isArray(j.rows) ? j.rows : [];
+        else checklistError = true;
+      } catch (e) {
+        checklistError = true;
+      }
+      checklistLoading[key] = false;
+      renderDashboard();
+    }
+
+    /* ---------- Data Aggregation Helpers ---------- */
+    function getDayBundle(studentId, dateStr, weekMonday) {
+      const record = state.records.find(r => r.student === studentId && r.date === dateStr) || null;
+      const grades = (rewardData && Array.isArray(rewardData.rows) ? rewardData.rows : [])
+        .filter(r => r.student === studentId && r.date === dateStr);
+      const earned = grades.reduce((s, r) => s + (r.result === "O" ? (Number(r.amount) || 0) : 0), 0);
+      const assigned = grades.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+      const hidden = (rewardData && Array.isArray(rewardData.hidden) ? rewardData.hidden : [])
+        .filter(h => h.student === studentId && h.date === dateStr)
+        .reduce((s, h) => s + (Number(h.amount) || 0), 0);
+      const ckRows = checklistCache[weekMonday] || [];
+      const checklist = ckRows.find(r => r.student === studentId && r.date === dateStr) || null;
+      const lateRows = grades.filter(r => r.status === "시간외" || r.status === "예외인정");
+      return {
+        date: dateStr,
+        record,
+        grades,
+        earned,
+        assigned,
+        hidden,
+        checklist,
+        lateRows,
+        hasAny: !!(record || grades.length || checklist)
+      };
+    }
+
+    function getStudentWeekStats(studentId, range) {
+      const recs = state.records.filter(r => r.student === studentId && r.date >= range.monday && r.date <= range.sunday);
+      const avgRate = recs.length
+        ? Math.round(recs.reduce((s, r) => s + (Number(r.completionPct) || 0), 0) / recs.length)
+        : 0;
+      const sessions = recs.reduce((s, r) => s + (Array.isArray(r.timeline) ? r.timeline.length : 0), 0);
+      const unresolved = recs.flatMap(r => Array.isArray(r.errors) ? r.errors.filter(e => !e.resolved) : []);
+      const star = unresolved.filter(e => e.type === "star").length;
+      const tri = unresolved.filter(e => e.type === "tri").length;
+
+      const wReward = (rewardData && Array.isArray(rewardData.weeks) ? rewardData.weeks : [])
+        .find(w => w.student === studentId && w.weekStart === range.monday) || { assigned: 0, earned: 0 };
+      const hidden = (rewardData && Array.isArray(rewardData.hidden) ? rewardData.hidden : [])
+        .filter(h => h.student === studentId && h.date >= range.monday && h.date <= range.sunday)
+        .reduce((s, h) => s + (Number(h.amount) || 0), 0);
+
+      const ckRows = (checklistCache[range.monday] || []).filter(r => r.student === studentId);
+      const habitSum = ckRows.reduce((s, r) => s + (Number(r.score) || 0), 0);
+
+      return {
+        recs: recs.sort((a, b) => (b.date || "").localeCompare(a.date || "")),
+        avgRate,
+        sessions,
+        unresolved,
+        star,
+        tri,
+        earned: Number(wReward.earned) || 0,
+        assigned: Number(wReward.assigned) || 0,
+        hidden,
+        habitSum,
+        habitDays: ckRows.length
+      };
+    }
+
+    function getLateGroups(studentFilter) {
+      const groups = {};
+      (rewardData && Array.isArray(rewardData.rows) ? rewardData.rows : []).forEach(r => {
+        if (studentFilter && studentFilter !== "all" && r.student !== studentFilter) return;
+        if (r.status !== "시간외" && r.status !== "예외인정") return;
+        const k = r.date + "|" + r.student;
+        const g = groups[k] || (groups[k] = { date: r.date, student: r.student, count: 0, original: 0, late: false });
+        g.count++;
+        g.original += Number(r.original) || 0;
+        if (r.status === "시간외") g.late = true;
+      });
+      return Object.values(groups).sort((a, b) => (b.date < a.date ? -1 : b.date > a.date ? 1 : 0));
+    }
+
+    function getWeakCodes(records, limit) {
+      const map = {};
+      records.forEach(r => {
+        (Array.isArray(r.errors) ? r.errors : []).filter(e => !e.resolved).forEach(e => {
+          const key = e.code || "[기타]";
+          if (!map[key]) map[key] = { code: key, subject: CODE_TO_SUBJECT(key), star: 0, tri: 0, memos: [] };
+          if (e.type === "star") map[key].star++;
+          else map[key].tri++;
+          if (e.memo && map[key].memos.length < 2) map[key].memos.push(e.memo);
+        });
+      });
+      return Object.values(map).sort((a, b) => (b.star * 2 + b.tri) - (a.star * 2 + a.tri)).slice(0, limit || 6);
+    }
+
+    function pickBestDateInWeek(studentId, range) {
+      for (let i = range.days.length - 1; i >= 0; i--) {
+        if (getDayBundle(studentId, range.days[i], range.monday).hasAny) return range.days[i];
+      }
+      const today = kstToday();
+      if (today >= range.monday && today <= range.sunday) return today;
+      return range.days[0];
+    }
+
+    /* ---------- Top Chrome Render ---------- */
+    function renderTopControls() {
+      const range = getWeekRange(weekOffset);
+      const wLabel = weekOffsetLabel(weekOffset);
+
       document.querySelectorAll(".sf-btn").forEach(btn => {
         const active = btn.dataset.filter === state.filter;
         btn.className = active
-          ? "sf-btn px-3 py-1.5 text-xs font-bold rounded-lg bg-slate-900 text-white transition"
-          : "sf-btn px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:bg-slate-100 transition";
+          ? "sf-btn px-3 py-1.5 text-xs font-bold rounded-lg bg-[#111827] text-white transition whitespace-nowrap"
+          : "sf-btn px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:bg-slate-100 transition whitespace-nowrap";
       });
-    }
 
-    function renderDashboard() {
-      renderFilterButtons();
-      const filtered = getFilteredRecords();
-      document.getElementById("record-count-label").textContent = `누적 기록 ${filtered.length}건`;
+      document.getElementById("week-range-label").textContent = `${range.monday} ~ ${range.sunday} (${wLabel})`;
+      const btnLast = document.getElementById("wk-last");
+      const btnThis = document.getElementById("wk-this");
+      const btnNext = document.getElementById("wk-next");
+
+      // Show last week's total earned hint on the "지난주" button when viewing this week
+      const prevRange = getWeekRange(-1);
+      const prevEarned = STUDENT_KEYS.reduce((s, id) => s + getStudentWeekStats(id, prevRange).earned, 0);
+      btnLast.textContent = prevEarned > 0 && weekOffset !== -1 ? `지난주 (${won(prevEarned)})` : "지난주";
+
+      btnLast.className = weekOffset === -1
+        ? "text-xs font-bold px-2.5 py-1 rounded-lg border border-teal-700 bg-teal-700 text-white transition active:scale-95"
+        : "text-xs font-bold px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition active:scale-95";
+      btnThis.className = weekOffset === 0
+        ? "text-xs font-bold px-2.5 py-1 rounded-lg border border-teal-700 bg-teal-700 text-white transition active:scale-95"
+        : "text-xs font-bold px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition active:scale-95";
+      btnNext.disabled = weekOffset >= 0;
+
+      const filteredAllCount = state.filter === "all"
+        ? state.records.length
+        : state.records.filter(r => r.student === state.filter).length;
+      document.getElementById("record-count-label").textContent = `누적 동기화 ${filteredAllCount}건`;
+
+      const helper = document.getElementById("mode-helper-text");
+      helper.textContent = state.filter === "all"
+        ? "전체 보기: 주별 핵심 써머리 + 7일 히트맵 · 학생 이름(주별 상세) 또는 요일 칸(그날 일별 상세)을 눌러 보세요."
+        : `${STUDENT_META[state.filter].label} 상세 보기 · 왼쪽(상단)에서 주간 전체 또는 원하는 날짜를 선택하세요.`;
 
       const emptyBanner = document.getElementById("empty-banner");
-      if (state.records.length === 0) emptyBanner.classList.remove("hidden");
-      else emptyBanner.classList.add("hidden");
-
-      // KPIs
-      const avgRate = filtered.length
-        ? Math.round(filtered.reduce((acc, r) => acc + (Number(r.completionPct) || 0), 0) / filtered.length)
-        : 0;
-      const totalSessions = filtered.reduce((acc, r) => acc + (Array.isArray(r.timeline) ? r.timeline.length : 0), 0);
-      const unresolvedErrors = filtered.flatMap(r => Array.isArray(r.errors) ? r.errors.filter(e => !e.resolved) : []);
-      const starCount = unresolvedErrors.filter(e => e.type === "star").length;
-      const triCount = unresolvedErrors.filter(e => e.type === "tri").length;
-
-      document.getElementById("kpi-rate").textContent = `${avgRate}%`;
-      document.getElementById("kpi-days").textContent = `${filtered.length}회`;
-      document.getElementById("kpi-sessions").textContent = totalSessions;
-      document.getElementById("kpi-star").textContent = `${starCount}개`;
-      document.getElementById("kpi-tri").textContent = `${triCount}개`;
-
-      // Charts
-      renderCharts(filtered);
-
-      // Weak Codes
-      const codeMap = {};
-      unresolvedErrors.forEach(e => {
-        const key = e.code || "[기타]";
-        if (!codeMap[key]) codeMap[key] = { code: key, subject: CODE_TO_SUBJECT(key), star: 0, tri: 0, memos: [] };
-        if (e.type === "star") codeMap[key].star += 1;
-        else codeMap[key].tri += 1;
-        if (e.memo && codeMap[key].memos.length < 2) codeMap[key].memos.push(e.memo);
-      });
-      const weakSorted = Object.values(codeMap).sort((a, b) => (b.star * 2 + b.tri) - (a.star * 2 + a.tri)).slice(0, 6);
-      const weakEl = document.getElementById("weak-codes-list");
-      if (weakSorted.length === 0) {
-        weakEl.innerHTML = `<div class="col-span-full text-center py-4 text-xs text-slate-400 bg-slate-50 rounded-lg border border-dashed border-slate-200">미해결 취약 코드가 없습니다.</div>`;
+      if (state.records.length === 0 && !(rewardData && rewardData.rows && rewardData.rows.length)) {
+        emptyBanner.classList.remove("hidden");
       } else {
-        weakEl.innerHTML = weakSorted.map(w => `
-          <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-1">
+        emptyBanner.classList.add("hidden");
+      }
+    }
+
+    /* ---------- View 1: ALL SUMMARY (주별 써머리 + 7일 히트맵) ---------- */
+    function renderAllSummary(root, range) {
+      const wLabel = weekOffsetLabel(weekOffset);
+      const prevRange = getWeekRange(-1);
+
+      const perStudent = STUDENT_KEYS.map(id => ({
+        id,
+        meta: STUDENT_META[id],
+        stats: getStudentWeekStats(id, range),
+        prevStats: getStudentWeekStats(id, prevRange)
+      }));
+
+      const activeRates = perStudent.filter(x => x.stats.recs.length > 0).map(x => x.stats.avgRate);
+      const totalAvgRate = activeRates.length ? Math.round(activeRates.reduce((a, b) => a + b, 0) / activeRates.length) : 0;
+      const totalEarned = perStudent.reduce((s, x) => s + x.stats.earned, 0);
+      const totalAssigned = perStudent.reduce((s, x) => s + x.stats.assigned, 0);
+      const totalHidden = perStudent.reduce((s, x) => s + x.stats.hidden, 0);
+      const totalHabit = perStudent.reduce((s, x) => s + x.stats.habitSum, 0);
+      const totalStar = perStudent.reduce((s, x) => s + x.stats.star, 0);
+      const totalTri = perStudent.reduce((s, x) => s + x.stats.tri, 0);
+      const prevTotalEarned = perStudent.reduce((s, x) => s + x.prevStats.earned, 0);
+
+      const lateGroups = getLateGroups("all");
+      const pendingLate = lateGroups.filter(g => g.late);
+      const weekRecords = state.records.filter(r => r.date >= range.monday && r.date <= range.sunday);
+      const weakTop = getWeakCodes(weekRecords, 6);
+
+      const ckLoadingNow = !!checklistLoading[range.monday];
+      const headDays = range.days.map((d, i) => `
+        <th class="py-2 px-1.5 text-center text-[11px] font-bold text-slate-500 whitespace-nowrap">
+          <div>${DAY_LABELS[i]}</div>
+          <div class="font-normal tabular">${d.slice(5)}</div>
+        </th>`).join("");
+
+      const matrixRows = perStudent.map(({ id, meta, stats }) => {
+        const cells = range.days.map(d => {
+          const b = getDayBundle(id, d, range.monday);
+          const hasRate = b.record && b.record.completionPct != null;
+          const rate = hasRate ? Number(b.record.completionPct) : null;
+          let tone = "bg-slate-50 border-slate-100 text-slate-300 hover:border-slate-300";
+          if (b.hasAny) {
+            if (rate !== null && rate >= 80) tone = "bg-teal-50/90 border-teal-200 text-teal-900 hover:border-teal-400";
+            else if (b.earned > 0 || (rate !== null && rate > 0)) tone = "bg-amber-50/90 border-amber-200 text-amber-900 hover:border-amber-400";
+            else tone = "bg-white border-slate-200 text-slate-700 hover:border-slate-400";
+          }
+          const line1 = rate !== null ? `${rate}%` : (b.grades.length ? `${b.grades.length}문항` : (b.checklist ? `${b.checklist.score}점` : "–"));
+          const line2 = b.earned > 0 ? shortWon(b.earned) : (b.checklist ? `습관 ${b.checklist.score}점` : (b.grades.length ? "0원" : ""));
+          const hasLate = b.lateRows.some(r => r.status === "시간외");
+          return `<td class="p-1 align-top">
+            <button type="button" data-cell-student="${id}" data-cell-date="${d}" class="w-full min-h-[52px] rounded-xl border p-1.5 text-center transition active:scale-95 ${tone}">
+              <div class="text-xs font-extrabold tabular leading-tight">${escapeHtml(line1)}${hasLate ? '<span class="text-rose-600 ml-0.5">!</span>' : ""}</div>
+              <div class="text-[10px] tabular leading-tight mt-0.5 opacity-85 truncate">${escapeHtml(line2)}</div>
+            </button>
+          </td>`;
+        }).join("");
+
+        return `<tr class="border-t border-slate-100">
+          <td class="py-2.5 px-2.5 align-middle whitespace-nowrap">
+            <button type="button" data-open-student="${id}" class="text-left group">
+              <div class="flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full shrink-0" style="background:${meta.color}"></span>
+                <span class="text-xs sm:text-sm font-extrabold text-slate-900 group-hover:text-teal-700">${escapeHtml(meta.name)} ›</span>
+              </div>
+              <div class="text-[11px] text-slate-500 mt-0.5">${escapeHtml(meta.grade)}</div>
+            </button>
+          </td>
+          ${cells}
+          <td class="py-2.5 px-2.5 align-middle text-right whitespace-nowrap tabular">
+            <button type="button" data-open-student="${id}" class="text-right group">
+              <div class="text-xs sm:text-sm font-extrabold text-amber-800 group-hover:underline">${won(stats.earned)}</div>
+              <div class="text-[11px] text-slate-500">완료 ${stats.avgRate}% · 습관 ${stats.habitSum}점</div>
+              ${stats.hidden > 0 ? `<div class="text-[10px] font-bold text-violet-700">🔒 히든 ${won(stats.hidden)}</div>` : ""}
+            </button>
+          </td>
+        </tr>`;
+      }).join("");
+
+      const studentMiniCards = perStudent.map(({ id, meta, stats, prevStats }) => `
+        <button type="button" data-open-student="${id}" class="text-left bg-white rounded-2xl border border-slate-200 p-3.5 hover:border-teal-400 hover:shadow-sm transition active:scale-[0.99]">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-extrabold px-2 py-0.5 rounded-md border ${meta.badge}">${escapeHtml(meta.label)}</span>
+            <span class="text-xs font-bold text-teal-700">상세 보기 ›</span>
+          </div>
+          <div class="mt-2.5 grid grid-cols-3 gap-2 tabular">
+            <div>
+              <p class="text-[11px] text-slate-500">${wLabel} 상금</p>
+              <p class="text-sm font-extrabold text-amber-800 mt-0.5">${won(stats.earned)}</p>
+              <p class="text-[10px] text-slate-400">배정 ${won(stats.assigned)}</p>
+            </div>
+            <div>
+              <p class="text-[11px] text-slate-500">완료율 · 습관</p>
+              <p class="text-sm font-extrabold text-slate-900 mt-0.5">${stats.avgRate}% · ${stats.habitSum}점</p>
+              <p class="text-[10px] text-slate-400">세션 ${stats.sessions}건</p>
+            </div>
+            <div>
+              <p class="text-[11px] text-slate-500">미해결 오답</p>
+              <p class="text-sm font-extrabold text-slate-900 mt-0.5">★${stats.star} · △${stats.tri}</p>
+              ${stats.hidden > 0 ? `<p class="text-[10px] font-bold text-violet-700">🔒 ${won(stats.hidden)}</p>` : `<p class="text-[10px] text-slate-400">히든 0원</p>`}
+            </div>
+          </div>
+          ${weekOffset === 0 ? `<p class="text-[11px] text-slate-500 mt-2 pt-2 border-t border-slate-100 tabular">지난주 획득 <strong class="text-slate-800">${won(prevStats.earned)}</strong> (배정 ${won(prevStats.assigned)})</p>` : ""}
+        </button>
+      `).join("");
+
+      const lateSummaryHtml = lateGroups.length ? `
+        <section class="bg-white rounded-2xl border border-amber-200 p-4 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-sm font-extrabold text-slate-900">마감 이후 채점 (시간외 예외 인정)</h2>
+            <span class="text-xs font-bold ${pendingLate.length ? "text-rose-700" : "text-emerald-700"}">${pendingLate.length ? `승인 대기 ${pendingLate.length}건` : `모두 예외 인정됨 (${lateGroups.length}건)`}</span>
+          </div>
+          <div class="space-y-2">
+            ${lateGroups.map(g => {
+              const meta = STUDENT_META[g.student] || { label: g.student };
+              return `<div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border border-slate-200 bg-slate-50/70">
+                <div class="min-w-0">
+                  <p class="text-xs font-bold text-slate-900">${escapeHtml(g.date)} · ${escapeHtml(meta.label)}</p>
+                  <p class="text-[11px] text-slate-500 tabular">${g.count}문항 · 원래 배정 ${won(g.original)} · ${g.late ? "시간외 0원" : "예외 인정됨"}</p>
+                </div>
+                <button type="button" class="exc-btn shrink-0 text-xs font-bold px-2.5 py-1.5 rounded-lg ${g.late ? "bg-amber-600 text-white hover:bg-amber-500" : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-100"}" data-date="${escapeHtml(g.date)}" data-student="${escapeHtml(g.student)}" data-mode="${g.late ? "grant" : "revoke"}">${g.late ? "예외 인정" : "인정 취소"}</button>
+              </div>`;
+            }).join("")}
+          </div>
+        </section>
+      ` : "";
+
+      const weakSummaryHtml = weakTop.length ? `
+        <section class="bg-white rounded-2xl border border-slate-200 p-4 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-extrabold text-slate-900">${wLabel} 주요 취약 개념 요약</h2>
+            <span class="text-[11px] text-slate-500">개인별 상세에서 오답 메모 확인</span>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            ${weakTop.map(w => `
+              <span class="inline-flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50">
+                <strong class="text-slate-900">${escapeHtml(w.code)}</strong>
+                <span class="text-slate-500">${escapeHtml(w.subject)}</span>
+                ${w.star ? `<span class="text-[11px] font-bold text-amber-800 bg-amber-100 px-1.5 py-0.5 rounded">★${w.star}</span>` : ""}
+                ${w.tri ? `<span class="text-[11px] font-bold text-sky-800 bg-sky-100 px-1.5 py-0.5 rounded">△${w.tri}</span>` : ""}
+              </span>
+            `).join("")}
+          </div>
+        </section>
+      ` : "";
+
+      root.innerHTML = `
+        <!-- Weekly Summary KPI Strip -->
+        <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 tabular">
+          <div class="bg-white rounded-2xl border border-slate-200 p-3.5">
+            <p class="text-xs text-slate-500 font-medium">${wLabel} 합산 획득 상금</p>
+            <p class="text-xl sm:text-2xl font-extrabold text-amber-800 mt-1">${rewardLoading && !rewardData ? "불러오는 중…" : won(totalEarned)}</p>
+            <p class="text-[11px] text-slate-500 mt-0.5">배정 ${won(totalAssigned)}${totalHidden ? ` · 🔒 ${won(totalHidden)}` : ""}</p>
+            ${weekOffset === 0 && prevTotalEarned > 0 ? `<p class="text-[11px] font-semibold text-teal-700 mt-1">지난주 합계 ${won(prevTotalEarned)}</p>` : ""}
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-3.5">
+            <p class="text-xs text-slate-500 font-medium">${wLabel} 평균 완료율</p>
+            <p class="text-xl sm:text-2xl font-extrabold text-teal-700 mt-1">${totalAvgRate}%</p>
+            <p class="text-[11px] text-slate-500 mt-0.5">주간 기록 ${weekRecords.length}건 기준</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-3.5">
+            <p class="text-xs text-slate-500 font-medium">${wLabel} 습관 체크 합계</p>
+            <p class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1">${ckLoadingNow ? "불러오는 중…" : `${totalHabit}점`}</p>
+            <p class="text-[11px] text-slate-500 mt-0.5">일일 10점 × 학생 3명</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-3.5">
+            <p class="text-xs text-slate-500 font-medium">${wLabel} 미해결 오답</p>
+            <p class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1">★ ${totalStar} <span class="text-slate-300">/</span> △ ${totalTri}</p>
+            <p class="text-[11px] ${pendingLate.length ? "text-rose-700 font-bold" : "text-slate-500"} mt-0.5">${pendingLate.length ? `시간외 승인 대기 ${pendingLate.length}건` : "시간외 대기 없음"}</p>
+          </div>
+        </section>
+
+        <!-- 7-Day Activity Heatmap Matrix -->
+        <section class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-extrabold text-slate-900">주간 7일 활동 히트맵 (${wLabel} · ${range.monday} ~ ${range.sunday})</h2>
+              <p class="text-[11px] text-slate-500">학생 이름 클릭 → <strong>주별 상세</strong> · 요일 칸 클릭 → <strong>해당 날짜 일별 상세</strong></p>
+            </div>
+            <div class="flex items-center gap-2 text-[11px] text-slate-500">
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded bg-teal-200 border border-teal-300"></span>80%↑</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded bg-amber-200 border border-amber-300"></span>진행·채점</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded bg-slate-100 border border-slate-200"></span>기록없음</span>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr>
+                  <th class="py-2 px-2.5 text-[11px] font-bold text-slate-500">학생</th>
+                  ${headDays}
+                  <th class="py-2 px-2.5 text-right text-[11px] font-bold text-slate-500">주간 합계</th>
+                </tr>
+              </thead>
+              <tbody>${matrixRows}</tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Student Summary Cards (Click to drill down) -->
+        <section class="grid grid-cols-1 md:grid-cols-3 gap-3">${studentMiniCards}</section>
+
+        ${lateSummaryHtml}
+        ${weakSummaryHtml}
+      `;
+
+      wireCommonWorkspaceEvents(root);
+    }
+
+    /* ---------- View 2: STUDENT DETAIL (개인별 주별 / 일별 워크스페이스) ---------- */
+    function renderStudentDetail(root, studentId, range) {
+      const meta = STUDENT_META[studentId];
+      const wLabel = weekOffsetLabel(weekOffset);
+      const stats = getStudentWeekStats(studentId, range);
+
+      // Ensure selectedDate stays inside range when switching weeks in day mode
+      if (periodMode === "day" && (selectedDate < range.monday || selectedDate > range.sunday)) {
+        selectedDate = pickBestDateInWeek(studentId, range);
+      }
+
+      // Left / Top Calendar Rail: Weekly Overview + 7 Days
+      const railWeekActive = periodMode === "week";
+      const railItems = [
+        `<button type="button" data-pmode="week" class="shrink-0 md:w-full text-left px-3 py-2.5 rounded-xl border text-xs transition active:scale-[0.99] ${railWeekActive ? "bg-[#111827] text-white border-[#111827] shadow-sm" : "bg-white text-slate-800 border-slate-200 hover:bg-slate-50"}">
+          <div class="font-extrabold">📊 ${wLabel} 전체 요약</div>
+          <div class="text-[11px] opacity-85 mt-0.5 tabular">획득 ${won(stats.earned)} · 완료 ${stats.avgRate}%</div>
+        </button>`
+      ].concat(range.days.map((d, i) => {
+        const b = getDayBundle(studentId, d, range.monday);
+        const active = periodMode === "day" && selectedDate === d;
+        const rateTxt = b.record && b.record.completionPct != null ? `${b.record.completionPct}%` : (b.grades.length ? `${b.grades.length}문항` : "–");
+        const subLeft = b.earned > 0 ? won(b.earned) : (b.hasAny ? "기록 있음" : "기록 없음");
+        const subRight = b.checklist ? `습관 ${b.checklist.score}점` : "";
+        return `<button type="button" data-pick-day="${d}" class="shrink-0 md:w-full text-left px-3 py-2 rounded-xl border text-xs transition active:scale-[0.99] ${active ? "bg-teal-700 text-white border-teal-700 shadow-sm" : b.hasAny ? "bg-white text-slate-800 border-slate-200 hover:border-teal-400" : "bg-slate-50 text-slate-400 border-slate-100 hover:border-slate-300"}">
+          <div class="flex items-center justify-between gap-3 font-bold">
+            <span>${DAY_LABELS[i]} ${d.slice(5)}</span>
+            <span class="tabular">${escapeHtml(rateTxt)}</span>
+          </div>
+          <div class="flex items-center justify-between gap-2 text-[11px] mt-0.5 opacity-85 tabular">
+            <span>${escapeHtml(subLeft)}</span>
+            <span>${escapeHtml(subRight)}</span>
+          </div>
+        </button>`;
+      })).join("");
+
+      const detailContentHtml = periodMode === "day"
+        ? buildStudentDayPanel(studentId, selectedDate, range)
+        : buildStudentWeekPanel(studentId, range, stats);
+
+      root.innerHTML = `
+        <!-- Student Header & Mode Switch -->
+        <section class="bg-white rounded-2xl border border-slate-200 p-3.5 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <button type="button" data-back-all="1" class="text-xs font-bold px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 shrink-0">← 전체 써머리</button>
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${meta.color}"></span>
+                <h2 class="text-sm sm:text-base font-extrabold text-slate-900 truncate">${escapeHtml(meta.label)}</h2>
+              </div>
+              <p class="text-[11px] text-slate-500 tabular">${wLabel} 획득 <strong class="text-amber-800">${won(stats.earned)}</strong> · 완료율 <strong class="text-teal-700">${stats.avgRate}%</strong> · 습관 <strong>${stats.habitSum}점</strong></p>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs">
+              <button type="button" data-pmode="week" class="px-3 py-1 rounded-lg font-bold transition ${periodMode === "week" ? "bg-[#111827] text-white" : "text-slate-600"}">주별 상세</button>
+              <button type="button" data-pmode="day" class="px-3 py-1 rounded-lg font-bold transition ${periodMode === "day" ? "bg-teal-700 text-white" : "text-slate-600"}">일별 상세</button>
+            </div>
+            <input id="detail-date-picker" type="date" value="${escapeHtml(selectedDate)}" max="${escapeHtml(kstToday())}" aria-label="날짜 직접 선택" class="text-xs bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-slate-700 tabular" />
+          </div>
+        </section>
+
+        <!-- Split Workspace: Left(Top on Mobile) Calendar Rail + Right Detail Panel -->
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
+          <aside class="md:col-span-4 flex md:flex-col gap-1.5 overflow-x-auto md:overflow-visible no-scrollbar pb-1 md:pb-0">
+            ${railItems}
+          </aside>
+          <div class="md:col-span-8 space-y-4 min-w-0">
+            ${detailContentHtml}
+          </div>
+        </div>
+      `;
+
+      wireCommonWorkspaceEvents(root);
+      wireStudentDetailEvents(root, studentId, range);
+      if (periodMode === "week") renderStudentErrorChart(stats.recs);
+    }
+
+    /* ---------- Student Detail: WEEK Panel ---------- */
+    function buildStudentWeekPanel(studentId, range, stats) {
+      const wLabel = weekOffsetLabel(weekOffset);
+      const ckRows = checklistCache[range.monday] || [];
+      const findCk = d => ckRows.find(r => r.student === studentId && r.date === d) || null;
+      const ckLoadingNow = !!checklistLoading[range.monday];
+
+      // 7-day habit table for this student
+      const habitCells = range.days.map((d, i) => {
+        const r = findCk(d);
+        const txt = r ? `${r.score}점` : "–";
+        const src = r ? (r.source === "manual" ? "정정" : "AI") : "";
+        return `<button type="button" data-ck-edit-date="${d}" class="rounded-xl border p-2 text-center transition active:scale-95 ${r ? "bg-white border-teal-200 hover:border-teal-400" : "bg-slate-50 border-slate-200 text-slate-400 hover:border-slate-300"}">
+          <div class="text-[11px] font-bold">${DAY_LABELS[i]} ${d.slice(8)}</div>
+          <div class="text-xs font-extrabold mt-0.5 tabular ${r ? "text-teal-800" : "text-slate-400"}">${txt}</div>
+          <div class="text-[10px] text-slate-400">${src || "&nbsp;"}</div>
+        </button>`;
+      }).join("");
+
+      const weakSorted = getWeakCodes(stats.recs, 6);
+      const weakHtml = weakSorted.length
+        ? weakSorted.map(w => `
+          <div class="p-2.5 rounded-xl border border-slate-200 bg-slate-50/70 space-y-1">
             <div class="flex items-center justify-between gap-2">
               <span class="text-xs font-extrabold text-slate-900">${escapeHtml(w.code)} <span class="font-medium text-slate-500">${escapeHtml(w.subject)}</span></span>
               <span class="text-[11px] font-bold">
-                ${w.star ? `<span class="text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded">★${w.star}</span>` : ""}
-                ${w.tri ? `<span class="text-sky-700 bg-sky-100 px-1.5 py-0.5 rounded ml-1">△${w.tri}</span>` : ""}
+                ${w.star ? `<span class="text-amber-800 bg-amber-100 px-1.5 py-0.5 rounded">★${w.star}</span>` : ""}
+                ${w.tri ? `<span class="text-sky-800 bg-sky-100 px-1.5 py-0.5 rounded ml-1">△${w.tri}</span>` : ""}
               </span>
             </div>
             <p class="text-[11px] text-slate-600 truncate">${escapeHtml(w.memos.join(" / ") || "반복 확인 필요")}</p>
-          </div>
-        `).join("");
-      }
+          </div>`).join("")
+        : `<p class="text-xs text-slate-400">해당 주 미해결 취약 코드가 없습니다.</p>`;
 
-      // History & Timeline
-      const histEl = document.getElementById("history-list");
-      if (filtered.length === 0) {
-        histEl.innerHTML = `<div class="text-center py-6 text-xs text-slate-400 bg-slate-50 rounded-lg border border-dashed border-slate-200">표시할 학습 기록이 없습니다.</div>`;
-      } else {
-        histEl.innerHTML = filtered.map(r => {
-          const meta = STUDENT_META[r.student] || { name: r.student, label: r.student, badge: "bg-slate-100 text-slate-700 border-slate-200" };
-          const tl = Array.isArray(r.timeline) ? r.timeline : [];
-          const errs = Array.isArray(r.errors) ? r.errors.filter(e => !e.resolved) : [];
-          const qs = Array.isArray(r.questions) ? r.questions : [];
-          return `
-            <article class="border border-slate-200 rounded-xl p-3.5 space-y-2.5 bg-slate-50/40">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="flex items-center gap-2">
-                  <span class="text-[11px] font-extrabold px-2 py-0.5 rounded border ${meta.badge}">${escapeHtml(meta.label)}</span>
-                  <span class="text-sm font-bold text-slate-900">${escapeHtml(r.date || "날짜 미상")}</span>
-                  <span class="text-xs text-slate-500">${escapeHtml(r.routineName || "")}</span>
-                  ${r.isSample ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-200 text-slate-600">샘플</span>` : ""}
-                </div>
-                <span class="text-sm font-extrabold text-blue-700">완료율 ${escapeHtml(r.completionPct ?? 0)}%</span>
+      const lateGroups = getLateGroups(studentId);
+      const lateHtml = lateGroups.length ? `
+        <section class="bg-white rounded-2xl border border-amber-200 p-4 space-y-2">
+          <h3 class="text-xs font-extrabold text-slate-900">마감 이후 채점 (시간외)</h3>
+          ${lateGroups.map(g => `
+            <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border border-slate-200 bg-slate-50/70">
+              <div class="min-w-0">
+                <p class="text-xs font-bold text-slate-900">${escapeHtml(g.date)} · ${g.count}문항</p>
+                <p class="text-[11px] text-slate-500 tabular">원래 배정 ${won(g.original)} · ${g.late ? "시간외 0원" : "예외 인정됨"}</p>
               </div>
-              ${tl.length ? `
-                <div class="bg-white rounded-lg border border-slate-100 p-2.5 space-y-1.5">
-                  <p class="text-[11px] font-bold text-slate-600">학습 타임라인</p>
-                  <div class="space-y-1 border-l-2 border-blue-200 pl-3 ml-1">
-                    ${tl.map(t => `
-                      <div class="text-xs flex items-center justify-between gap-2">
-                        <span class="text-slate-800"><strong class="text-blue-700">${escapeHtml(t.subject)}</strong> · ${escapeHtml(t.status || "완료")}${t.source === "photo" ? ' <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-violet-100 text-violet-800">📸 자동채점</span>' : ""}${t.summary ? ` · <strong class="text-emerald-700">${escapeHtml(t.summary)}</strong>` : ""}</span>
-                        <span class="text-[11px] font-mono text-slate-500 shrink-0">${escapeHtml(t.start || "--:--")} ~ ${escapeHtml(t.end || "--:--")}</span>
-                      </div>
-                    `).join("")}
-                  </div>
-                </div>
-              ` : ""}
-              ${errs.length ? `
-                <div class="flex flex-wrap gap-1.5">
-                  ${errs.map(e => `
-                    <span class="text-[11px] font-semibold px-2 py-0.5 rounded-md ${e.type === "star" ? "bg-amber-100 text-amber-900" : "bg-sky-100 text-sky-900"}">
-                      ${e.source === "photo" ? "📸 " : ""}${e.type === "star" ? "★" : "△"} ${escapeHtml(e.code)}${e.memo ? ` · ${escapeHtml(e.memo)}` : ""}
-                    </span>
-                  `).join("")}
-                </div>
-              ` : `<p class="text-[11px] text-emerald-700 font-semibold">미해결 오답 없음</p>`}
-              ${qs.length ? `
-                <div class="bg-white rounded-lg border border-violet-100 p-2.5 space-y-1.5">
-                  <p class="text-[11px] font-bold text-violet-800">❓ 모르는 거 질문 ${qs.length}건</p>
-                  ${qs.map(q => `
-                    <div class="text-xs">
-                      <span class="text-[11px] font-bold text-violet-700">${escapeHtml(q.subject || "과목 미정")}</span>
-                      <span class="text-[11px] font-mono text-slate-500">${escapeHtml(q.conceptCode || "")}</span>
-                      ${q.hasPhoto ? '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-violet-100 text-violet-800">📸 사진</span>' : ""}
-                      <p class="text-slate-800 break-words">${escapeHtml(String(q.question || "").slice(0, 120))}</p>
-                    </div>
-                  `).join("")}
-                </div>
-              ` : ""}
-              ${r.note ? `<p class="text-xs text-slate-600 bg-white rounded-lg px-2.5 py-1.5 border border-slate-100">학생 한마디: ${escapeHtml(r.note)}</p>` : ""}
-            </article>
-          `;
-        }).join("");
-      }
+              <button type="button" class="exc-btn shrink-0 text-xs font-bold px-2.5 py-1.5 rounded-lg ${g.late ? "bg-amber-600 text-white" : "bg-white text-slate-700 border border-slate-200"}" data-date="${escapeHtml(g.date)}" data-student="${escapeHtml(g.student)}" data-mode="${g.late ? "grant" : "revoke"}">${g.late ? "예외 인정" : "인정 취소"}</button>
+            </div>`).join("")}
+        </section>` : "";
+
+      // Reward item rows
+      const allStudentRows = (rewardData && Array.isArray(rewardData.rows) ? rewardData.rows : [])
+        .filter(r => r.student === studentId)
+        .sort((a, b) => (b.date < a.date ? -1 : b.date > a.date ? 1 : 0));
+      const weekRows = allStudentRows.filter(r => r.date >= range.monday && r.date <= range.sunday);
+      const displayRows = showAllRewardRows ? allStudentRows : weekRows;
+      const rewardTableBody = displayRows.length ? displayRows.map(r => {
+        const got = r.result === "O";
+        return `<tr class="border-t border-slate-100 text-xs">
+          <td class="py-1.5 px-2 tabular text-slate-500"><button type="button" data-pick-day="${escapeHtml(r.date)}" class="hover:text-teal-700 hover:underline">${escapeHtml(r.date)}</button></td>
+          <td class="py-1.5 px-2">${escapeHtml(r.subject)} ${escapeHtml(r.no)}번</td>
+          <td class="py-1.5 px-2 font-mono text-slate-500">${escapeHtml(r.level)}</td>
+          <td class="py-1.5 px-2 text-right tabular">${won(r.amount)}</td>
+          <td class="py-1.5 px-2 text-center font-bold ${got ? "text-emerald-700" : r.result === "★" ? "text-amber-700" : "text-sky-700"}">${escapeHtml(r.result)}</td>
+          <td class="py-1.5 px-2 text-right tabular font-bold ${got ? "text-amber-800" : "text-slate-400"}">${got ? won(r.amount) : "0원"}</td>
+        </tr>`;
+      }).join("") : `<tr><td colspan="6" class="py-4 text-center text-xs text-slate-400">해당 기간 채점 문항 기록이 없습니다.</td></tr>`;
+
+      // Weekly Timeline & Daily Cards
+      const histHtml = stats.recs.length ? stats.recs.map(r => {
+        const tl = Array.isArray(r.timeline) ? r.timeline : [];
+        const errs = Array.isArray(r.errors) ? r.errors.filter(e => !e.resolved) : [];
+        const qs = Array.isArray(r.questions) ? r.questions : [];
+        return `
+          <article class="rounded-xl border border-slate-200 bg-slate-50/50 p-3 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <button type="button" data-pick-day="${escapeHtml(r.date)}" class="text-xs font-extrabold text-slate-900 hover:text-teal-700 hover:underline">
+                📅 ${escapeHtml(r.date)} (${dayNameOf(r.date)}) · ${escapeHtml(r.routineName || "")} ›
+              </button>
+              <span class="text-xs font-extrabold text-teal-700 tabular">완료율 ${escapeHtml(r.completionPct ?? 0)}%</span>
+            </div>
+            ${tl.length ? `<div class="space-y-1 pl-2.5 border-l-2 border-teal-200">${tl.map(t => `
+              <div class="flex items-center justify-between gap-2 text-xs">
+                <span class="text-slate-800"><strong>${escapeHtml(t.subject)}</strong> · ${escapeHtml(t.status || "완료")}${t.summary ? ` · <strong class="text-emerald-700">${escapeHtml(t.summary)}</strong>` : ""}</span>
+                <span class="text-[11px] font-mono text-slate-500 tabular shrink-0">${escapeHtml(t.start || "--:--")}~${escapeHtml(t.end || "--:--")}</span>
+              </div>`).join("")}</div>` : ""}
+            ${errs.length ? `<div class="flex flex-wrap gap-1">${errs.map(e => `<span class="text-[11px] font-semibold px-2 py-0.5 rounded ${e.type === "star" ? "bg-amber-100 text-amber-900" : "bg-sky-100 text-sky-900"}">${e.type === "star" ? "★" : "△"} ${escapeHtml(e.code)}${e.memo ? ` · ${escapeHtml(e.memo)}` : ""}</span>`).join("")}</div>` : ""}
+            ${qs.length ? `<p class="text-[11px] text-violet-700 font-semibold">❓ AI 질문 ${qs.length}건 (날짜를 눌러 질문 내용 확인)</p>` : ""}
+            ${r.note ? `<p class="text-xs text-slate-600 bg-white rounded-lg px-2.5 py-1.5 border border-slate-100">💬 ${escapeHtml(r.note)}</p>` : ""}
+          </article>`;
+      }).join("") : `<div class="text-center py-5 text-xs text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">${wLabel}(${range.monday} ~ ${range.sunday}) 타임라인 동기화 기록이 없습니다.</div>`;
+
+      return `
+        <!-- Student Weekly KPIs -->
+        <section class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 tabular">
+          <div class="bg-white rounded-xl border border-slate-200 p-3">
+            <p class="text-[11px] text-slate-500">${wLabel} 획득 상금</p>
+            <p class="text-lg font-extrabold text-amber-800 mt-0.5">${won(stats.earned)}</p>
+            <p class="text-[10px] text-slate-400">배정 ${won(stats.assigned)} / 15,000원</p>
+          </div>
+          <div class="bg-white rounded-xl border border-slate-200 p-3">
+            <p class="text-[11px] text-slate-500">🔒 히든 보너스</p>
+            <p class="text-lg font-extrabold text-violet-700 mt-0.5">${won(stats.hidden)}</p>
+            <p class="text-[10px] text-slate-400">부모 전용 확인</p>
+          </div>
+          <div class="bg-white rounded-xl border border-slate-200 p-3">
+            <p class="text-[11px] text-slate-500">${wLabel} 평균 완료율</p>
+            <p class="text-lg font-extrabold text-teal-700 mt-0.5">${stats.avgRate}%</p>
+            <p class="text-[10px] text-slate-400">기록 ${stats.recs.length}일 · 세션 ${stats.sessions}건</p>
+          </div>
+          <div class="bg-white rounded-xl border border-slate-200 p-3">
+            <p class="text-[11px] text-slate-500">습관 합계 · 미해결</p>
+            <p class="text-lg font-extrabold text-slate-900 mt-0.5">${stats.habitSum}점</p>
+            <p class="text-[10px] text-slate-500">★ ${stats.star} · △ ${stats.tri}</p>
+          </div>
+        </section>
+
+        <!-- Weekly Habit Checklist Grid (Click any day to edit) -->
+        <section class="bg-white rounded-2xl border border-slate-200 p-4 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs sm:text-sm font-extrabold text-slate-900">${wLabel} 습관 체크 정산 (합계 ${stats.habitSum}점)</h3>
+            <span class="text-[11px] text-slate-500">${ckLoadingNow ? "불러오는 중…" : "요일 칸을 눌러 5항목 정정"}</span>
+          </div>
+          <div class="grid grid-cols-7 gap-1.5">${habitCells}</div>
+          <div id="week-ck-editor"></div>
+        </section>
+
+        ${lateHtml}
+
+        <!-- Subject Errors Chart + Weak Codes -->
+        <section class="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-2">
+            <h3 class="text-xs sm:text-sm font-extrabold text-slate-900">${wLabel} 과목별 미해결 오답 분포</h3>
+            <div class="relative h-48"><canvas id="student-error-chart"></canvas></div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-2.5">
+            <h3 class="text-xs sm:text-sm font-extrabold text-slate-900">${wLabel} 취약 개념 코드 TOP</h3>
+            <div class="space-y-2">${weakHtml}</div>
+          </div>
+        </section>
+
+        <!-- Weekly Itemized Rewards -->
+        <section class="bg-white rounded-2xl border border-slate-200 p-4 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-xs sm:text-sm font-extrabold text-slate-900">문항별 배정·획득 내역 (${showAllRewardRows ? `전체 ${allStudentRows.length}건` : `${wLabel} ${weekRows.length}건`})</h3>
+            <button type="button" id="btn-toggle-rw-rows" class="text-[11px] font-bold text-teal-700 bg-teal-50 border border-teal-200 rounded-lg px-2.5 py-1 active:scale-95">
+              ${showAllRewardRows ? `${wLabel} 내역만 보기` : `전체 주차 보기 (${allStudentRows.length}건)`}
+            </button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left">
+              <thead>
+                <tr class="text-[11px] text-slate-500 border-b border-slate-100">
+                  <th class="py-1.5 px-2">날짜</th><th class="py-1.5 px-2">과목·문항</th><th class="py-1.5 px-2">단계</th>
+                  <th class="py-1.5 px-2 text-right">배정</th><th class="py-1.5 px-2 text-center">판정</th><th class="py-1.5 px-2 text-right">획득</th>
+                </tr>
+              </thead>
+              <tbody>${rewardTableBody}</tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Weekly Daily Records -->
+        <section class="bg-white rounded-2xl border border-slate-200 p-4 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs sm:text-sm font-extrabold text-slate-900">${wLabel} 일자별 학습 타임라인 &amp; 오답</h3>
+            <span class="text-[11px] text-slate-500">날짜 클릭 시 일별 상세</span>
+          </div>
+          <div class="space-y-2.5">${histHtml}</div>
+        </section>
+      `;
     }
 
-    function renderCharts(filtered) {
+    /* ---------- Student Detail: DAY Panel ---------- */
+    function buildStudentDayPanel(studentId, dateStr, range) {
+      const b = getDayBundle(studentId, dateStr, range.monday);
+      const today = kstToday();
+      const canNextDay = dateStr < today;
+      const ckItems = (b.checklist && b.checklist.items) || {};
+      const ckScore = b.checklist ? (Number(b.checklist.score) || 0) : null;
+      const ckSrc = b.checklist ? (b.checklist.source === "manual" ? "부모 정정" : "AI 인식") : "미기록";
+
+      const tl = b.record && Array.isArray(b.record.timeline) ? b.record.timeline : [];
+      const errs = b.record && Array.isArray(b.record.errors) ? b.record.errors : [];
+      const qs = b.record && Array.isArray(b.record.questions) ? b.record.questions : [];
+
+      const gradeBody = b.grades.length ? b.grades.map(r => {
+        const got = r.result === "O";
+        return `<tr class="border-t border-slate-100 text-xs">
+          <td class="py-1.5 px-2">${escapeHtml(r.subject)} ${escapeHtml(r.no)}번</td>
+          <td class="py-1.5 px-2 font-mono text-slate-500">${escapeHtml(r.level)}</td>
+          <td class="py-1.5 px-2 text-right tabular">${won(r.amount)}</td>
+          <td class="py-1.5 px-2 text-center font-bold ${got ? "text-emerald-700" : r.result === "★" ? "text-amber-700" : "text-sky-700"}">${escapeHtml(r.result)}</td>
+          <td class="py-1.5 px-2 text-right tabular font-bold ${got ? "text-amber-800" : "text-slate-400"}">${got ? won(r.amount) : "0원"}</td>
+        </tr>`;
+      }).join("") : `<tr><td colspan="5" class="py-4 text-center text-xs text-slate-400">이 날의 사진 채점 기록이 없습니다.</td></tr>`;
+
+      const hasDayLate = b.lateRows.length > 0;
+      const dayLatePending = b.lateRows.some(r => r.status === "시간외");
+      const dayLateOrig = b.lateRows.reduce((s, r) => s + (Number(r.original) || 0), 0);
+
+      return `
+        <!-- Day Navigation Bar -->
+        <section class="bg-white rounded-2xl border border-slate-200 p-3.5 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm sm:text-base font-extrabold text-slate-900">📅 ${escapeHtml(dateStr)} (${dayNameOf(dateStr)}) 일별 상세</h3>
+            <p class="text-[11px] text-slate-500">${b.record ? escapeHtml(b.record.routineName || "학습 기록 있음") : (b.hasAny ? "채점/습관 기록 있음" : "이 날짜에 동기화된 학습 기록이 없습니다.")}</p>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" id="day-prev" class="text-xs font-bold px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 active:scale-95">◀ 전날</button>
+            <button type="button" id="day-next" class="text-xs font-bold px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 active:scale-95" ${canNextDay ? "" : "disabled"}>다음날 ▶</button>
+          </div>
+        </section>
+
+        <!-- Day KPI Strip -->
+        <section class="grid grid-cols-3 gap-2.5 tabular">
+          <div class="bg-white rounded-xl border border-slate-200 p-3">
+            <p class="text-[11px] text-slate-500">당일 완료율</p>
+            <p class="text-lg font-extrabold text-teal-700 mt-0.5">${b.record && b.record.completionPct != null ? b.record.completionPct + "%" : "–"}</p>
+            <p class="text-[10px] text-slate-400">세션 ${tl.length}건</p>
+          </div>
+          <div class="bg-white rounded-xl border border-slate-200 p-3">
+            <p class="text-[11px] text-slate-500">당일 획득 상금</p>
+            <p class="text-lg font-extrabold text-amber-800 mt-0.5">${won(b.earned)}</p>
+            <p class="text-[10px] text-slate-400">배정 ${won(b.assigned)}${b.hidden ? ` · 🔒 ${won(b.hidden)}` : ""}</p>
+          </div>
+          <div class="bg-white rounded-xl border border-slate-200 p-3">
+            <p class="text-[11px] text-slate-500">습관 체크 (${ckSrc})</p>
+            <p class="text-lg font-extrabold text-slate-900 mt-0.5">${ckScore !== null ? `${ckScore} / 10점` : "–"}</p>
+            <p class="text-[10px] text-slate-400">아래에서 바로 정정</p>
+          </div>
+        </section>
+
+        ${hasDayLate ? `
+          <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 flex items-center justify-between gap-2">
+            <div class="text-xs text-amber-900">
+              <strong>마감 이후 채점 (${b.lateRows.length}문항)</strong> · 원래 배정 ${won(dayLateOrig)} · ${dayLatePending ? "시간외 0원" : "예외 인정됨"}
+            </div>
+            <button type="button" class="exc-btn shrink-0 text-xs font-bold px-2.5 py-1.5 rounded-lg ${dayLatePending ? "bg-amber-600 text-white" : "bg-white text-slate-700 border border-slate-200"}" data-date="${escapeHtml(dateStr)}" data-student="${escapeHtml(studentId)}" data-mode="${dayLatePending ? "grant" : "revoke"}">${dayLatePending ? "예외 인정" : "인정 취소"}</button>
+          </div>
+        ` : ""}
+
+        <!-- Day Habit Check 5 Items (Inline Editable) -->
+        <section class="bg-white rounded-2xl border border-slate-200 p-4 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <h4 class="text-xs sm:text-sm font-extrabold text-slate-900">습관 체크 5항목 (항목당 2점 · 총 10점)</h4>
+            <span class="text-[11px] text-slate-500">${ckSrc}</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2" id="day-ck-box">
+            ${CHECK_ITEMS.map(([k, label]) => `
+              <label class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border cursor-pointer text-xs ${ckItems[k] ? "bg-teal-50/70 border-teal-200 text-teal-900" : "bg-slate-50 border-slate-200 text-slate-700"}">
+                <span class="flex items-center gap-2"><input type="checkbox" data-day-ck="${k}" ${ckItems[k] ? "checked" : ""} class="rounded text-teal-600" /> ${label}</span>
+                <span class="font-bold tabular">2점</span>
+              </label>
+            `).join("")}
+          </div>
+          <div class="flex justify-end">
+            <button type="button" id="btn-save-day-ck" class="text-xs font-bold text-white bg-teal-700 hover:bg-teal-600 rounded-lg px-3.5 py-2 active:scale-95">습관 체크 저장 (부모 정정)</button>
+          </div>
+        </section>
+
+        <!-- Day Timeline & Student Note -->
+        <section class="bg-white rounded-2xl border border-slate-200 p-4 space-y-2.5">
+          <h4 class="text-xs sm:text-sm font-extrabold text-slate-900">학습 타임라인 &amp; 한마디</h4>
+          ${tl.length ? `<div class="space-y-1.5 border-l-2 border-teal-200 pl-3 ml-1">${tl.map(t => `
+            <div class="flex items-center justify-between gap-2 text-xs bg-slate-50 px-2.5 py-2 rounded-lg">
+              <span class="text-slate-800"><strong>${escapeHtml(t.subject)}</strong> · ${escapeHtml(t.status || "완료")}${t.source === "photo" ? ' <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-violet-100 text-violet-800">📸 자동채점</span>' : ""}${t.summary ? ` · <strong class="text-emerald-700">${escapeHtml(t.summary)}</strong>` : ""}</span>
+              <span class="text-[11px] font-mono text-slate-500 shrink-0 tabular">${escapeHtml(t.start || "--:--")} ~ ${escapeHtml(t.end || "--:--")}</span>
+            </div>`).join("")}</div>` : `<p class="text-xs text-slate-400">이 날 기록된 타임라인이 없습니다.</p>`}
+          ${b.record && b.record.note ? `<p class="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">💬 학생 한마디: ${escapeHtml(b.record.note)}</p>` : ""}
+        </section>
+
+        <!-- Day Graded Items -->
+        <section class="bg-white rounded-2xl border border-slate-200 p-4 space-y-2.5">
+          <h4 class="text-xs sm:text-sm font-extrabold text-slate-900">당일 채점 문항 (${b.grades.length}문항)</h4>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left">
+              <thead>
+                <tr class="text-[11px] text-slate-500 border-b border-slate-100">
+                  <th class="py-1.5 px-2">과목·문항</th><th class="py-1.5 px-2">단계</th>
+                  <th class="py-1.5 px-2 text-right">배정</th><th class="py-1.5 px-2 text-center">판정</th><th class="py-1.5 px-2 text-right">획득</th>
+                </tr>
+              </thead>
+              <tbody>${gradeBody}</tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Day Errors & AI Questions -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-2">
+            <h4 class="text-xs sm:text-sm font-extrabold text-slate-900">당일 오답 기록 (${errs.length}건)</h4>
+            ${errs.length ? `<div class="space-y-1.5">${errs.map(e => `
+              <div class="text-xs px-2.5 py-2 rounded-xl border ${e.resolved ? "bg-slate-50 border-slate-200 text-slate-500 line-through" : e.type === "star" ? "bg-amber-50 border-amber-200 text-amber-900" : "bg-sky-50 border-sky-200 text-sky-900"}">
+                <strong>${e.source === "photo" ? "📸 " : ""}${e.type === "star" ? "★" : "△"} ${escapeHtml(e.code)}</strong>${e.resolved ? " (해결)" : ""}${e.memo ? ` · ${escapeHtml(e.memo)}` : ""}
+              </div>`).join("")}</div>` : `<p class="text-xs text-slate-400">기록된 오답이 없습니다.</p>`}
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-2">
+            <h4 class="text-xs sm:text-sm font-extrabold text-slate-900">당일 AI 질문 (${qs.length}건)</h4>
+            ${qs.length ? `<div class="space-y-1.5">${qs.map(q => `
+              <div class="text-xs px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-200 space-y-0.5">
+                <div><strong class="text-violet-700">${escapeHtml(q.subject || "과목 미정")}</strong> <span class="font-mono text-slate-500">${escapeHtml(q.conceptCode || "")}</span>${q.hasPhoto ? ' <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-violet-100 text-violet-800">📸</span>' : ""}</div>
+                <p class="text-slate-800 break-words">${escapeHtml(String(q.question || "").slice(0, 140))}</p>
+              </div>`).join("")}</div>` : `<p class="text-xs text-slate-400">AI 질문 기록이 없습니다.</p>`}
+          </div>
+        </section>
+      `;
+    }
+
+    function renderStudentErrorChart(records) {
       if (typeof Chart === "undefined") return;
-
-      // Completion by Student
-      const labels = ["학생 1", "학생 2", "학생 3"];
-      const keys = ["s1", "s2", "s3"];
-      const rates = keys.map(k => {
-        const recs = state.records.filter(r => r.student === k);
-        if (!recs.length) return 0;
-        return Math.round(recs.reduce((s, r) => s + (Number(r.completionPct) || 0), 0) / recs.length);
-      });
-
-      const ctx1 = document.getElementById("chart-completion").getContext("2d");
-      if (completionChart) completionChart.destroy();
-      completionChart = new Chart(ctx1, {
-        type: "bar",
-        data: {
-          labels,
-          datasets: [{
-            label: "평균 완료율 (%)",
-            data: rates,
-            backgroundColor: ["#2563eb", "#059669", "#4f46e5"],
-            borderRadius: 6
-          }]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          scales: {
-            y: { beginAtZero: true, max: 100, ticks: { callback: v => v + "%" } }
-          },
-          plugins: { legend: { display: false } }
-        }
-      });
-
-      // Errors by Subject
+      const canvas = document.getElementById("student-error-chart");
+      if (!canvas) return;
       const subjects = ["영어", "수학", "국어", "과학", "사회/역사"];
       const starData = subjects.map(() => 0);
       const triData = subjects.map(() => 0);
-      filtered.forEach(r => {
-        (r.errors || []).filter(e => !e.resolved).forEach(e => {
-          const sub = CODE_TO_SUBJECT(e.code);
-          const idx = subjects.indexOf(sub);
+      records.forEach(r => {
+        (Array.isArray(r.errors) ? r.errors : []).filter(e => !e.resolved).forEach(e => {
+          const idx = subjects.indexOf(CODE_TO_SUBJECT(e.code));
           if (idx >= 0) {
-            if (e.type === "star") starData[idx] += 1;
-            else triData[idx] += 1;
+            if (e.type === "star") starData[idx]++;
+            else triData[idx]++;
           }
         });
       });
-
-      const ctx2 = document.getElementById("chart-errors").getContext("2d");
-      if (errorChart) errorChart.destroy();
-      errorChart = new Chart(ctx2, {
+      if (detailChart) detailChart.destroy();
+      detailChart = new Chart(canvas.getContext("2d"), {
         type: "bar",
         data: {
           labels: subjects,
           datasets: [
-            { label: "★ 개념 미숙", data: starData, backgroundColor: "#f59e0b", borderRadius: 4 },
+            { label: "★ 개념 미숙", data: starData, backgroundColor: "#d97706", borderRadius: 4 },
             { label: "△ 실수", data: triData, backgroundColor: "#0ea5e9", borderRadius: 4 }
           ]
         },
@@ -447,6 +1081,212 @@
       });
     }
 
+    /* ---------- Event Wiring Inside Workspace ---------- */
+    async function saveChecklistItems(studentId, dateStr, items) {
+      const CFG = window.STUDY_CONFIG || {};
+      if (!CFG.syncUrl || !CFG.token) {
+        showToast("동기화 서버가 연결되지 않았습니다.");
+        return;
+      }
+      try {
+        await fetch(CFG.syncUrl, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ token: CFG.token, action: "checklist_set", student: studentId, date: dateStr, items })
+        });
+        showToast(`${dateStr} 습관 체크를 저장했습니다.`);
+      } catch (e) {
+        showToast("저장 중 오류가 발생했습니다. 다시 확인해 주세요.");
+      }
+      await loadChecklistForWeek(offsetForDate(dateStr), true);
+    }
+
+    function wireCommonWorkspaceEvents(root) {
+      root.querySelectorAll("[data-open-student]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.filter = btn.dataset.openStudent;
+          periodMode = "week";
+          saveState();
+          renderDashboard();
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        });
+      });
+
+      root.querySelectorAll("[data-cell-student]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.filter = btn.dataset.cellStudent;
+          periodMode = "day";
+          selectedDate = btn.dataset.cellDate;
+          saveState();
+          renderDashboard();
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        });
+      });
+
+      root.querySelectorAll(".exc-btn").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          const CFG = window.STUDY_CONFIG || {};
+          if (!CFG.syncUrl || !CFG.token) return;
+          btn.disabled = true;
+          try {
+            await fetch(CFG.syncUrl, {
+              method: "POST",
+              headers: { "Content-Type": "text/plain;charset=utf-8" },
+              body: JSON.stringify({
+                token: CFG.token,
+                action: "reward_exception",
+                date: btn.dataset.date,
+                student: btn.dataset.student,
+                mode: btn.dataset.mode
+              })
+            });
+            showToast(btn.dataset.mode === "grant" ? "시간 외 예외를 인정했습니다." : "예외 인정을 취소했습니다.");
+          } catch (e) {
+            showToast("예외 처리 중 오류가 발생했습니다.");
+          }
+          loadRewards();
+        });
+      });
+    }
+
+    function wireStudentDetailEvents(root, studentId, range) {
+      const backBtn = root.querySelector("[data-back-all]");
+      if (backBtn) backBtn.onclick = () => {
+        state.filter = "all";
+        saveState();
+        renderDashboard();
+      };
+
+      root.querySelectorAll("[data-pmode]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          periodMode = btn.dataset.pmode;
+          if (periodMode === "day" && (selectedDate < range.monday || selectedDate > range.sunday)) {
+            selectedDate = pickBestDateInWeek(studentId, range);
+          }
+          renderDashboard();
+        });
+      });
+
+      root.querySelectorAll("[data-pick-day]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const d = btn.dataset.pickDay;
+          selectedDate = d;
+          periodMode = "day";
+          const newOff = offsetForDate(d);
+          if (newOff !== weekOffset) {
+            weekOffset = newOff;
+            loadChecklistForWeek(weekOffset);
+          }
+          renderDashboard();
+        });
+      });
+
+      const datePicker = root.querySelector("#detail-date-picker");
+      if (datePicker) {
+        datePicker.addEventListener("change", () => {
+          if (!datePicker.value) return;
+          selectedDate = datePicker.value > kstToday() ? kstToday() : datePicker.value;
+          periodMode = "day";
+          const newOff = offsetForDate(selectedDate);
+          if (newOff !== weekOffset) {
+            weekOffset = newOff;
+            loadChecklistForWeek(weekOffset);
+          }
+          renderDashboard();
+        });
+      }
+
+      const prevDayBtn = root.querySelector("#day-prev");
+      if (prevDayBtn) prevDayBtn.onclick = () => {
+        selectedDate = shiftDate(selectedDate, -1);
+        const newOff = offsetForDate(selectedDate);
+        if (newOff !== weekOffset) {
+          weekOffset = newOff;
+          loadChecklistForWeek(weekOffset);
+        }
+        renderDashboard();
+      };
+
+      const nextDayBtn = root.querySelector("#day-next");
+      if (nextDayBtn) nextDayBtn.onclick = () => {
+        selectedDate = shiftDate(selectedDate, 1);
+        const newOff = offsetForDate(selectedDate);
+        if (newOff !== weekOffset) {
+          weekOffset = newOff;
+          loadChecklistForWeek(weekOffset);
+        }
+        renderDashboard();
+      };
+
+      const toggleRwBtn = root.querySelector("#btn-toggle-rw-rows");
+      if (toggleRwBtn) toggleRwBtn.onclick = () => {
+        showAllRewardRows = !showAllRewardRows;
+        renderDashboard();
+      };
+
+      // Week view inline habit editor
+      root.querySelectorAll("[data-ck-edit-date]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const d = btn.dataset.ckEditDate;
+          const ckRows = checklistCache[range.monday] || [];
+          const existing = ckRows.find(r => r.student === studentId && r.date === d) || { items: {} };
+          const editor = root.querySelector("#week-ck-editor");
+          if (!editor) return;
+          editor.innerHTML = `<div class="p-3 rounded-xl border border-teal-200 bg-teal-50/40 space-y-2">
+            <p class="text-xs font-bold text-slate-900">${escapeHtml(STUDENT_META[studentId].label)} · ${escapeHtml(d)} 습관 체크 정정</p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+              ${CHECK_ITEMS.map(([k, t]) => `<label class="flex items-center gap-2 text-xs text-slate-700"><input type="checkbox" data-wk-ck="${k}" ${existing.items && existing.items[k] ? "checked" : ""} class="rounded text-teal-600" /> ${t} (2점)</label>`).join("")}
+            </div>
+            <div class="flex gap-2">
+              <button type="button" id="wk-ck-save" class="text-xs font-bold text-white bg-teal-700 rounded-lg px-3 py-1.5">저장 (부모 정정)</button>
+              <button type="button" id="wk-ck-cancel" class="text-xs font-bold text-slate-600 bg-white border border-slate-200 rounded-lg px-3 py-1.5">닫기</button>
+            </div>
+          </div>`;
+          editor.querySelector("#wk-ck-cancel").onclick = () => { editor.innerHTML = ""; };
+          editor.querySelector("#wk-ck-save").onclick = async () => {
+            const items = {};
+            editor.querySelectorAll("input[data-wk-ck]").forEach(i => { items[i.dataset.wkCk] = i.checked; });
+            await saveChecklistItems(studentId, d, items);
+          };
+        });
+      });
+
+      // Day view direct habit save button
+      const saveDayCkBtn = root.querySelector("#btn-save-day-ck");
+      if (saveDayCkBtn) {
+        saveDayCkBtn.addEventListener("click", async () => {
+          saveDayCkBtn.disabled = true;
+          const items = {};
+          root.querySelectorAll("input[data-day-ck]").forEach(i => { items[i.dataset.dayCk] = i.checked; });
+          await saveChecklistItems(studentId, selectedDate, items);
+        });
+      }
+    }
+
+    function renderDashboard() {
+      renderTopControls();
+      const range = getWeekRange(weekOffset);
+      const root = document.getElementById("workspace-root");
+      if (state.filter === "all" || !STUDENT_META[state.filter]) {
+        state.filter = "all";
+        if (detailChart) { detailChart.destroy(); detailChart = null; }
+        renderAllSummary(root, range);
+      } else {
+        renderStudentDetail(root, state.filter, range);
+      }
+    }
+
+    function changeWeek(newOffset) {
+      weekOffset = Math.min(0, newOffset);
+      const range = getWeekRange(weekOffset);
+      if (state.filter !== "all" && periodMode === "day") {
+        selectedDate = pickBestDateInWeek(state.filter, range);
+      }
+      loadChecklistForWeek(weekOffset);
+      renderDashboard();
+    }
+
+    /* ---------- Sample Data / Import / Clear / Sync ---------- */
     function loadSampleData() {
       const sample = [
         {
@@ -496,59 +1336,12 @@
         }
       ];
       state.records = sample;
+      weekOffset = offsetForDate("2026-12-17");
       saveState();
       renderDashboard();
       showToast("체험용 샘플 데이터를 불러왔습니다.");
     }
 
-    // Event bindings
-    document.querySelectorAll(".sf-btn").forEach(btn => {
-      btn.addEventListener("click", () => {
-        state.filter = btn.dataset.filter;
-        saveState();
-        renderDashboard();
-      });
-    });
-
-    document.getElementById("btn-load-sample").addEventListener("click", loadSampleData);
-    document.getElementById("btn-banner-sample").addEventListener("click", loadSampleData);
-
-    const importModal = document.getElementById("import-modal");
-    document.getElementById("btn-open-import").addEventListener("click", () => {
-      document.getElementById("import-textarea").value = "";
-      importModal.classList.remove("hidden");
-    });
-    const closeImport = () => importModal.classList.add("hidden");
-    document.getElementById("btn-close-import").addEventListener("click", closeImport);
-    document.getElementById("btn-cancel-import").addEventListener("click", closeImport);
-
-    document.getElementById("btn-confirm-import").addEventListener("click", () => {
-      const raw = document.getElementById("import-textarea").value.trim();
-      if (!raw) {
-        showToast("데이터 코드를 붙여 넣어 주세요.");
-        return;
-      }
-      try {
-        const parsed = JSON.parse(raw);
-        if (!parsed.student || !parsed.date) {
-          showToast("올바른 학습 기록 코드가 아닙니다.");
-          return;
-        }
-        parsed.savedAt = Date.now();
-        parsed.isSample = false;
-        const idx = state.records.findIndex(r => r.student === parsed.student && r.date === parsed.date);
-        if (idx >= 0) state.records[idx] = parsed;
-        else state.records.push(parsed);
-        saveState();
-        closeImport();
-        renderDashboard();
-        showToast(`${STUDENT_META[parsed.student]?.name || parsed.student} (${parsed.date}) 기록이 저장되었습니다!`);
-      } catch (e) {
-        showToast("코드 형식이 올바르지 않습니다. 전체를 다시 복사해 주세요.");
-      }
-    });
-
-    // 자동 동기화로 받은 학생 기록을 학생+날짜 기준으로 합친다 (더 최신 savedAt만 반영)
     function mergeRemoteRecords(remote) {
       let changed = false;
       remote.forEach(item => {
@@ -570,6 +1363,59 @@
       }
     }
 
+    /* ---------- Top Static Event Bindings ---------- */
+    document.querySelectorAll(".sf-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.filter = btn.dataset.filter;
+        if (state.filter !== "all") periodMode = "week";
+        saveState();
+        renderDashboard();
+      });
+    });
+
+    document.getElementById("wk-prev").addEventListener("click", () => changeWeek(weekOffset - 1));
+    document.getElementById("wk-last").addEventListener("click", () => changeWeek(-1));
+    document.getElementById("wk-this").addEventListener("click", () => changeWeek(0));
+    document.getElementById("wk-next").addEventListener("click", () => { if (weekOffset < 0) changeWeek(weekOffset + 1); });
+
+    document.getElementById("btn-refresh-all").addEventListener("click", () => {
+      if (window.StudyCore && window.StudyCore.pullNow) window.StudyCore.pullNow();
+      loadRewards();
+      loadChecklistForWeek(weekOffset, true);
+      showToast("최신 기록을 불러오는 중입니다.");
+    });
+
+    document.getElementById("btn-load-sample").addEventListener("click", loadSampleData);
+    document.getElementById("btn-banner-sample").addEventListener("click", loadSampleData);
+
+    const importModal = document.getElementById("import-modal");
+    document.getElementById("btn-open-import").addEventListener("click", () => {
+      document.getElementById("import-textarea").value = "";
+      importModal.classList.remove("hidden");
+    });
+    const closeImport = () => importModal.classList.add("hidden");
+    document.getElementById("btn-close-import").addEventListener("click", closeImport);
+    document.getElementById("btn-cancel-import").addEventListener("click", closeImport);
+    document.getElementById("btn-confirm-import").addEventListener("click", () => {
+      const raw = document.getElementById("import-textarea").value.trim();
+      if (!raw) { showToast("데이터 코드를 붙여 넣어 주세요."); return; }
+      try {
+        const parsed = JSON.parse(raw);
+        if (!parsed.student || !parsed.date) { showToast("올바른 학습 기록 코드가 아닙니다."); return; }
+        parsed.savedAt = Date.now();
+        parsed.isSample = false;
+        const idx = state.records.findIndex(r => r.student === parsed.student && r.date === parsed.date);
+        if (idx >= 0) state.records[idx] = parsed;
+        else state.records.push(parsed);
+        saveState();
+        closeImport();
+        renderDashboard();
+        showToast(`${STUDENT_META[parsed.student]?.name || parsed.student} (${parsed.date}) 기록이 저장되었습니다!`);
+      } catch (e) {
+        showToast("코드 형식이 올바르지 않습니다. 전체를 다시 복사해 주세요.");
+      }
+    });
+
     const clearModal = document.getElementById("clear-modal");
     document.getElementById("btn-open-clear").addEventListener("click", () => clearModal.classList.remove("hidden"));
     document.getElementById("btn-cancel-clear").addEventListener("click", () => clearModal.classList.add("hidden"));
@@ -581,281 +1427,14 @@
       showToast("모든 누적 기록을 초기화했습니다.");
     });
 
-    renderDashboard();
-
-    let checklistWeekOffset = 0;
-    let rewardDataCache = null;
-    let rewardWeekOffset = 0;
-    let rewardShowAllRows = false;
-
-    // 학습 자료 PDF 목록 (전체, shared/materials.js)
+    /* ---------- Init ---------- */
     if (window.Materials) {
       Materials.mount({ container: document.getElementById("materials-slot"), student: "parent" });
-      loadRewards();
-      loadChecklist();
     }
-
-    // 주간 습관 체크 정산 (일일 10점 = 5항목 × 2점). 사진 채점 인식값을 보여 주고, 부모가 정정할 수 있습니다.
-    const CHECK_ITEMS = [
-      ["startPrep", "시작 전 3분 준비"], ["phoneTimer", "휴대폰 격리·타이머"], ["timeLog", "학습 시간 기록"],
-      ["videoBlank", "영상 빈칸 미션"], ["closing", "2분 마무리"]
-    ];
-    function getWeekRange(offset) {
-      const kst = new Date(Date.now() + 9 * 3600 * 1000);
-      const dow = (kst.getUTCDay() + 6) % 7;
-      const monDate = new Date(Date.UTC(kst.getUTCFullYear(), kst.getUTCMonth(), kst.getUTCDate() - dow + (offset || 0) * 7));
-      const days = [...Array(7)].map((_, i) => new Date(monDate.getTime() + i * 86400000).toISOString().slice(0, 10));
-      return { monday: days[0], sunday: days[6], days };
-    }
-    function weekOffsetLabel(offset) {
-      if (offset === 0) return "이번 주";
-      if (offset === -1) return "지난주";
-      return `${Math.abs(offset)}주 전`;
-    }
-
-    async function loadChecklist(offset) {
-      if (typeof offset === "number") checklistWeekOffset = Math.min(0, offset);
-      const slot = document.getElementById("checklist-slot");
-      const CFG = window.STUDY_CONFIG || {};
-      if (!CFG.syncUrl || !CFG.token) { slot.innerHTML = ""; return; }
-      const range = getWeekRange(checklistWeekOffset);
-      const days = range.days;
-      const from = range.monday, to = range.sunday;
-      const wLabel = weekOffsetLabel(checklistWeekOffset);
-      slot.innerHTML = `<p class="text-xs text-slate-400">${wLabel} 습관 체크를 불러오는 중…</p>`;
-      let j = null;
-      try {
-        const res = await fetch(CFG.syncUrl + "?action=checklist&from=" + from + "&to=" + to + "&token=" + encodeURIComponent(CFG.token));
-        j = await res.json();
-      } catch (e) { j = null; }
-      if (!j || !j.ok) { slot.innerHTML = `<p class="text-xs text-rose-700">습관 체크를 불러오지 못했습니다.</p>`; return; }
-      const rows = j.rows || [];
-      const find = (s, d) => rows.find(r => r.student === s && r.date === d);
-      const dayLabel = ["월", "화", "수", "목", "금", "토", "일"];
-      const students = ["s1", "s2", "s3"];
-      const head = days.map((d, i) => `<th class="px-1.5 py-1 text-center">${dayLabel[i]} ${d.slice(5)}</th>`).join("");
-      const body = students.map(s => {
-        const meta = (typeof STUDENT_META !== "undefined" && STUDENT_META[s]) || { label: s };
-        let total = 0;
-        const cells = days.map(d => {
-          const r = find(s, d);
-          if (r) total += r.score || 0;
-          const txt = r ? `${r.score}점` : "–";
-          const src = r ? (r.source === "manual" ? "정정" : "AI") : "";
-          return `<td class="px-1 py-1 text-center"><button type="button" class="ck-cell w-full rounded-md border border-slate-200 px-1.5 py-1 text-xs ${r ? "bg-white" : "bg-slate-50 text-slate-400"}" data-student="${s}" data-date="${d}">${txt} <span class="text-[10px] text-slate-400">${src}</span></button></td>`;
-        }).join("");
-        return `<tr><td class="px-2 py-1 text-xs font-bold text-slate-800 whitespace-nowrap">${escapeHtml(meta.label)}</td>${cells}<td class="px-2 py-1 text-xs font-extrabold text-blue-700 text-center">${total}점</td></tr>`;
-      }).join("");
-      const btnBase = "text-[11px] font-bold px-2 py-1 rounded-md border transition active:scale-95";
-      const btnOn = btnBase + " bg-slate-800 text-white border-slate-800";
-      const btnOff = btnBase + " bg-white text-slate-700 border-slate-200 hover:bg-slate-50";
-      slot.innerHTML = `<section class="bg-white rounded-xl border border-slate-200 p-3.5 space-y-2.5">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 class="text-sm font-bold text-slate-800">주간 습관 체크 정산 (일일 10점)</h2>
-            <p class="text-[11px] text-slate-500">${from} ~ ${to} (${wLabel})</p>
-          </div>
-          <div class="flex items-center gap-1">
-            <button type="button" id="ck-prev" class="${btnOff}">◀ 이전 주</button>
-            <button type="button" id="ck-last" class="${checklistWeekOffset === -1 ? btnOn : btnOff}">지난주</button>
-            <button type="button" id="ck-this" class="${checklistWeekOffset === 0 ? btnOn : btnOff}">이번 주</button>
-            <button type="button" id="ck-next" class="${btnOff} disabled:opacity-40" ${checklistWeekOffset >= 0 ? "disabled" : ""}>다음 주 ▶</button>
-          </div>
-        </div>
-        <div class="overflow-x-auto"><table class="w-full text-left"><thead><tr class="text-[11px] text-slate-500"><th class="px-2 py-1">학생</th>${head}<th class="px-2 py-1 text-center">주간 합계</th></tr></thead><tbody>${body}</tbody></table></div>
-        <p class="text-[11px] text-slate-500">칸을 누르면 5개 항목을 확인·정정할 수 있습니다. AI = 사진 인식, 정정 = 부모 수정(AI가 덮어쓰지 않음). 빈 칸(–)은 사진 채점 기록이 없는 날입니다.</p>
-        <div id="ck-editor"></div>
-      </section>`;
-      slot.querySelector("#ck-prev").onclick = () => loadChecklist(checklistWeekOffset - 1);
-      slot.querySelector("#ck-last").onclick = () => loadChecklist(-1);
-      slot.querySelector("#ck-this").onclick = () => loadChecklist(0);
-      slot.querySelector("#ck-next").onclick = () => { if (checklistWeekOffset < 0) loadChecklist(checklistWeekOffset + 1); };
-      slot.querySelectorAll(".ck-cell").forEach(btn => {
-        btn.addEventListener("click", () => {
-          const s = btn.dataset.student, d = btn.dataset.date;
-          const r = find(s, d) || { items: {} };
-          const meta = (typeof STUDENT_META !== "undefined" && STUDENT_META[s]) || { label: s };
-          document.getElementById("ck-editor").innerHTML = `<div class="p-3 rounded-lg border border-blue-200 bg-blue-50/40 space-y-2">
-            <p class="text-xs font-bold text-slate-800">${escapeHtml(meta.label)} · ${escapeHtml(d)} 체크 정정</p>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">${CHECK_ITEMS.map(([k, t]) => `<label class="flex items-center gap-2 text-xs text-slate-700"><input type="checkbox" data-k="${k}" ${r.items && r.items[k] ? "checked" : ""} class="rounded text-blue-600"> ${t} (2점)</label>`).join("")}</div>
-            <div class="flex gap-2">
-              <button type="button" id="ck-save" class="text-xs font-bold text-white bg-blue-700 rounded-md px-3 py-1.5">저장 (부모 정정)</button>
-              <button type="button" id="ck-cancel" class="text-xs font-bold text-slate-600 bg-white border border-slate-200 rounded-md px-3 py-1.5">닫기</button>
-            </div>
-          </div>`;
-          document.getElementById("ck-cancel").onclick = () => { document.getElementById("ck-editor").innerHTML = ""; };
-          document.getElementById("ck-save").onclick = async () => {
-            const items = {};
-            document.querySelectorAll("#ck-editor input[data-k]").forEach(i => { items[i.dataset.k] = i.checked; });
-            try {
-              await fetch(CFG.syncUrl, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
-                body: JSON.stringify({ token: CFG.token, action: "checklist_set", student: s, date: d, items }) });
-            } catch (e) { /* 아래에서 다시 불러와 상태를 확인합니다 */ }
-            loadChecklist(checklistWeekOffset);
-          };
-        });
-      });
-    }
-
-    // 주간 상금 백데이터 (부모 전용). Apps Script rewards 액션으로 reward_table을 읽습니다.
-    function renderRewards() {
-      const slot = document.getElementById("rewards-slot");
-      const CFG = window.STUDY_CONFIG || {};
-      const j = rewardDataCache;
-      if (!slot || !j) return;
-
-      const sel = getWeekRange(rewardWeekOffset);
-      const prev = getWeekRange(-1);
-      const monday = sel.monday;
-      const weekEnd = sel.sunday;
-      const wLabel = weekOffsetLabel(rewardWeekOffset);
-      const won = n => Math.round(Number(n) || 0).toLocaleString("ko-KR") + "원";
-      const weekOf = (s, mon) => (j.weeks || []).find(w => w.student === s && w.weekStart === mon) || { assigned: 0, earned: 0 };
-
-      // 히든 보너스(부모 전용): 선택한 주 날짜 범위 안의 금액 합계
-      const hiddenInRange = (key, from, to) => (j.hidden || [])
-        .filter(h => h.student === key && h.date >= from && h.date <= to)
-        .reduce((s, h) => s + (Number(h.amount) || 0), 0);
-
-      let sumEarned = 0, sumAssigned = 0, sumHidden = 0;
-      const cards = Object.keys(STUDENT_META).map(key => {
-        const w = weekOf(key, monday);
-        const hAmt = hiddenInRange(key, monday, weekEnd);
-        sumEarned += Number(w.earned) || 0;
-        sumAssigned += Number(w.assigned) || 0;
-        sumHidden += hAmt;
-        const meta = STUDENT_META[key];
-        const lastW = rewardWeekOffset === 0 ? weekOf(key, prev.monday) : null;
-        const lastLine = lastW
-          ? `<p class="text-[11px] font-semibold text-slate-600 mt-1 pt-1 border-t border-slate-200/80">지난주 획득 ${won(lastW.earned)} <span class="font-normal text-slate-400">(배정 ${won(lastW.assigned)})</span></p>`
-          : "";
-        return `<div class="p-3 rounded-xl border border-slate-200 bg-slate-50/70">
-          <p class="text-[11px] font-bold text-slate-600">${escapeHtml(meta.label)}</p>
-          <p class="text-lg font-extrabold text-amber-800">${won(w.earned).replace("원", "")} / 15,000원</p>
-          <p class="text-[11px] text-slate-500">${wLabel} 배정 ${won(w.assigned)}</p>
-          <p class="text-[11px] font-semibold text-violet-700 mt-1">🔒 히든 보너스 (부모 전용) ${wLabel} ${won(hAmt)}</p>
-          ${lastLine}
-        </div>`;
-      }).join("");
-
-      // 마감 이후 채점(시간외): 날짜·학생 단위로 묶어 [시간 외 예외 인정] 토글 표시
-      const lateGroups = {};
-      (j.rows || []).forEach(r => {
-        if (r.status !== "시간외" && r.status !== "예외인정") return;
-        const k = r.date + "|" + r.student;
-        const g = lateGroups[k] || (lateGroups[k] = { date: r.date, student: r.student, count: 0, original: 0, late: false });
-        g.count++;
-        g.original += Number(r.original) || 0;
-        if (r.status === "시간외") g.late = true;
-      });
-      const lateSorted = Object.values(lateGroups).sort((a, b) => (b.date < a.date ? -1 : b.date > a.date ? 1 : 0));
-      const lateBlock = lateSorted.length ? `<div class="space-y-2">
-          <p class="text-xs font-bold text-slate-700">마감 이후 채점 (시간외)</p>
-          ${lateSorted.map(g => {
-            const meta = STUDENT_META[g.student] || { label: g.student };
-            return `<div class="flex items-center justify-between gap-2 p-2.5 rounded-lg border border-slate-200 bg-white">
-              <div class="min-w-0">
-                <p class="text-xs font-bold text-slate-800">${escapeHtml(g.date)} · ${escapeHtml(meta.label)}</p>
-                <p class="text-[11px] text-slate-500">${g.count}문항 · 원래 배정 ${won(g.original)} · ${g.late ? "시간외 0원" : "예외 인정됨"}</p>
-              </div>
-              <button type="button" class="exc-btn shrink-0 text-xs font-bold px-2.5 py-1.5 rounded-md ${g.late ? "bg-amber-50 text-amber-800 border border-amber-200" : "bg-slate-100 text-slate-700 border border-slate-200"}" data-date="${escapeHtml(g.date)}" data-student="${escapeHtml(g.student)}" data-mode="${g.late ? "grant" : "revoke"}">${g.late ? "[시간 외 예외 인정]" : "예외 인정 취소"}</button>
-            </div>`;
-          }).join("")}
-        </div>` : "";
-
-      const allRows = (j.rows || []).slice().sort((a, b) => (b.date < a.date ? -1 : b.date > a.date ? 1 : 0));
-      const rows = rewardShowAllRows ? allRows : allRows.filter(r => r.date >= monday && r.date <= weekEnd);
-      const detail = rows.length ? rows.map(r => {
-        const meta = STUDENT_META[r.student] || { label: r.student };
-        const got = r.result === "O";
-        return `<tr class="border-t border-slate-100">
-          <td class="px-2 py-1.5 text-xs">${escapeHtml(r.date)}</td>
-          <td class="px-2 py-1.5 text-xs">${escapeHtml(meta.label)}</td>
-          <td class="px-2 py-1.5 text-xs">${escapeHtml(r.subject)} ${escapeHtml(r.no)}번</td>
-          <td class="px-2 py-1.5 text-xs font-mono">${escapeHtml(r.level)}</td>
-          <td class="px-2 py-1.5 text-xs text-right">${won(r.amount)}</td>
-          <td class="px-2 py-1.5 text-xs">${escapeHtml(r.result)}</td>
-          <td class="px-2 py-1.5 text-xs text-right font-bold ${got ? "text-amber-800" : "text-slate-400"}">${got ? won(r.amount) : "0원"}</td>
-        </tr>`;
-      }).join("") : `<tr><td colspan="7" class="px-2 py-3 text-xs text-center text-slate-400">${rewardShowAllRows ? "기록이 없습니다." : `${wLabel}(${monday} ~ ${weekEnd}) 기록이 없습니다.`}</td></tr>`;
-
-      const btnBase = "text-[11px] font-bold px-2 py-1 rounded-md border transition active:scale-95";
-      const btnOn = btnBase + " bg-amber-700 text-white border-amber-700";
-      const btnOff = btnBase + " bg-white text-slate-700 border-slate-200 hover:bg-slate-50";
-
-      slot.innerHTML = `
-        <section class="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 class="text-sm font-bold text-slate-800">주간 상금 (백데이터)</h2>
-              <p class="text-[11px] text-slate-500">${monday} ~ ${weekEnd} (${wLabel}) · 월~금 3,000원/일</p>
-            </div>
-            <div class="flex items-center gap-1">
-              <button type="button" id="rw-prev" class="${btnOff}">◀ 이전 주</button>
-              <button type="button" id="rw-last" class="${rewardWeekOffset === -1 ? btnOn : btnOff}">지난주</button>
-              <button type="button" id="rw-this" class="${rewardWeekOffset === 0 ? btnOn : btnOff}">이번 주</button>
-              <button type="button" id="rw-next" class="${btnOff} disabled:opacity-40" ${rewardWeekOffset >= 0 ? "disabled" : ""}>다음 주 ▶</button>
-            </div>
-          </div>
-          <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-amber-50/70 border border-amber-200/80 px-3 py-2 text-xs">
-            <span class="font-bold text-amber-900">${wLabel} 전체 합계 (학생 1·2·3)</span>
-            <span class="font-extrabold text-amber-900">획득 ${won(sumEarned)} <span class="font-medium text-amber-800/80">/ 배정 ${won(sumAssigned)}${sumHidden ? ` · 히든 ${won(sumHidden)}` : ""}</span></span>
-          </div>
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">${cards}</div>
-          ${lateBlock}
-          <details ${rewardShowAllRows ? "open" : ""}>
-            <summary class="text-xs font-bold text-slate-700 cursor-pointer">문항별 배정·획득 내역 보기 (${rewardShowAllRows ? `전체 ${rows.length}건` : `${wLabel} ${rows.length}건`})</summary>
-            <div class="mt-2 flex items-center justify-end">
-              <button type="button" id="rw-toggle-rows" class="text-[11px] font-bold text-blue-700 bg-blue-50 border border-blue-200 rounded-md px-2.5 py-1 active:scale-95">${rewardShowAllRows ? `${wLabel} 내역만 보기` : `전체 주차 내역 보기 (${allRows.length}건)`}</button>
-            </div>
-            <div class="overflow-x-auto mt-2">
-              <table class="w-full text-left">
-                <thead><tr class="text-[11px] text-slate-500">
-                  <th class="px-2 py-1">날짜</th><th class="px-2 py-1">학생</th><th class="px-2 py-1">과목·문항</th>
-                  <th class="px-2 py-1">난이도</th><th class="px-2 py-1 text-right">배정</th><th class="px-2 py-1">판정</th><th class="px-2 py-1 text-right">획득</th>
-                </tr></thead>
-                <tbody>${detail}</tbody>
-              </table>
-            </div>
-          </details>
-        </section>`;
-
-      slot.querySelector("#rw-prev").onclick = () => { rewardWeekOffset--; renderRewards(); };
-      slot.querySelector("#rw-last").onclick = () => { rewardWeekOffset = -1; renderRewards(); };
-      slot.querySelector("#rw-this").onclick = () => { rewardWeekOffset = 0; renderRewards(); };
-      slot.querySelector("#rw-next").onclick = () => { if (rewardWeekOffset < 0) { rewardWeekOffset++; renderRewards(); } };
-      slot.querySelector("#rw-toggle-rows").onclick = () => { rewardShowAllRows = !rewardShowAllRows; renderRewards(); };
-
-      // 예외 인정 버튼: 부모 토큰으로 reward_exception 호출 후 다시 불러옵니다.
-      slot.querySelectorAll(".exc-btn").forEach(btn => {
-        btn.addEventListener("click", async () => {
-          btn.disabled = true;
-          try {
-            await fetch(CFG.syncUrl, {
-              method: "POST",
-              headers: { "Content-Type": "text/plain;charset=utf-8" },
-              body: JSON.stringify({ token: CFG.token, action: "reward_exception", date: btn.dataset.date, student: btn.dataset.student, mode: btn.dataset.mode })
-            });
-          } catch (e) { /* 실패하면 다시 불러오기에서 상태가 그대로 보입니다 */ }
-          loadRewards();
-        });
-      });
-    }
-
-    async function loadRewards() {
-      const slot = document.getElementById("rewards-slot");
-      const CFG = window.STUDY_CONFIG || {};
-      if (!CFG.syncUrl || !CFG.token) { slot.innerHTML = ""; return; }
-      slot.innerHTML = `<p class="text-xs text-slate-400">상금 기록을 불러오는 중…</p>`;
-      let j = null;
-      try {
-        const res = await fetch(CFG.syncUrl + "?action=rewards&token=" + encodeURIComponent(CFG.token));
-        j = await res.json();
-      } catch (e) { j = null; }
-      if (!j || !j.ok) { slot.innerHTML = `<p class="text-xs text-rose-700">상금 기록을 불러오지 못했습니다.</p>`; return; }
-      rewardDataCache = j;
-      renderRewards();
-    }
+    renderDashboard();
+    loadRewards();
+    loadChecklistForWeek(0);
+    loadChecklistForWeek(-1);
   </script>
 </body>
 </html>
