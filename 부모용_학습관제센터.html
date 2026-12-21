@@ -583,6 +583,11 @@
 
     renderDashboard();
 
+    let checklistWeekOffset = 0;
+    let rewardDataCache = null;
+    let rewardWeekOffset = 0;
+    let rewardShowAllRows = false;
+
     // 학습 자료 PDF 목록 (전체, shared/materials.js)
     if (window.Materials) {
       Materials.mount({ container: document.getElementById("materials-slot"), student: "parent" });
@@ -595,15 +600,29 @@
       ["startPrep", "시작 전 3분 준비"], ["phoneTimer", "휴대폰 격리·타이머"], ["timeLog", "학습 시간 기록"],
       ["videoBlank", "영상 빈칸 미션"], ["closing", "2분 마무리"]
     ];
-    async function loadChecklist() {
+    function getWeekRange(offset) {
+      const kst = new Date(Date.now() + 9 * 3600 * 1000);
+      const dow = (kst.getUTCDay() + 6) % 7;
+      const monDate = new Date(Date.UTC(kst.getUTCFullYear(), kst.getUTCMonth(), kst.getUTCDate() - dow + (offset || 0) * 7));
+      const days = [...Array(7)].map((_, i) => new Date(monDate.getTime() + i * 86400000).toISOString().slice(0, 10));
+      return { monday: days[0], sunday: days[6], days };
+    }
+    function weekOffsetLabel(offset) {
+      if (offset === 0) return "이번 주";
+      if (offset === -1) return "지난주";
+      return `${Math.abs(offset)}주 전`;
+    }
+
+    async function loadChecklist(offset) {
+      if (typeof offset === "number") checklistWeekOffset = Math.min(0, offset);
       const slot = document.getElementById("checklist-slot");
       const CFG = window.STUDY_CONFIG || {};
       if (!CFG.syncUrl || !CFG.token) { slot.innerHTML = ""; return; }
-      const kst = new Date(Date.now() + 9 * 3600 * 1000);
-      const dow = (kst.getUTCDay() + 6) % 7;
-      const days = [...Array(7)].map((_, i) => new Date(kst.getTime() - dow * 86400000 + i * 86400000).toISOString().slice(0, 10));
-      const from = days[0], to = days[6];
-      slot.innerHTML = `<p class="text-xs text-slate-400">습관 체크를 불러오는 중…</p>`;
+      const range = getWeekRange(checklistWeekOffset);
+      const days = range.days;
+      const from = range.monday, to = range.sunday;
+      const wLabel = weekOffsetLabel(checklistWeekOffset);
+      slot.innerHTML = `<p class="text-xs text-slate-400">${wLabel} 습관 체크를 불러오는 중…</p>`;
       let j = null;
       try {
         const res = await fetch(CFG.syncUrl + "?action=checklist&from=" + from + "&to=" + to + "&token=" + encodeURIComponent(CFG.token));
@@ -627,15 +646,30 @@
         }).join("");
         return `<tr><td class="px-2 py-1 text-xs font-bold text-slate-800 whitespace-nowrap">${escapeHtml(meta.label)}</td>${cells}<td class="px-2 py-1 text-xs font-extrabold text-blue-700 text-center">${total}점</td></tr>`;
       }).join("");
+      const btnBase = "text-[11px] font-bold px-2 py-1 rounded-md border transition active:scale-95";
+      const btnOn = btnBase + " bg-slate-800 text-white border-slate-800";
+      const btnOff = btnBase + " bg-white text-slate-700 border-slate-200 hover:bg-slate-50";
       slot.innerHTML = `<section class="bg-white rounded-xl border border-slate-200 p-3.5 space-y-2.5">
-        <div class="flex items-center justify-between">
-          <h2 class="text-sm font-bold text-slate-800">주간 습관 체크 정산 (일일 10점)</h2>
-          <span class="text-[11px] text-slate-500">${from} ~ ${to}</span>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-bold text-slate-800">주간 습관 체크 정산 (일일 10점)</h2>
+            <p class="text-[11px] text-slate-500">${from} ~ ${to} (${wLabel})</p>
+          </div>
+          <div class="flex items-center gap-1">
+            <button type="button" id="ck-prev" class="${btnOff}">◀ 이전 주</button>
+            <button type="button" id="ck-last" class="${checklistWeekOffset === -1 ? btnOn : btnOff}">지난주</button>
+            <button type="button" id="ck-this" class="${checklistWeekOffset === 0 ? btnOn : btnOff}">이번 주</button>
+            <button type="button" id="ck-next" class="${btnOff} disabled:opacity-40" ${checklistWeekOffset >= 0 ? "disabled" : ""}>다음 주 ▶</button>
+          </div>
         </div>
         <div class="overflow-x-auto"><table class="w-full text-left"><thead><tr class="text-[11px] text-slate-500"><th class="px-2 py-1">학생</th>${head}<th class="px-2 py-1 text-center">주간 합계</th></tr></thead><tbody>${body}</tbody></table></div>
         <p class="text-[11px] text-slate-500">칸을 누르면 5개 항목을 확인·정정할 수 있습니다. AI = 사진 인식, 정정 = 부모 수정(AI가 덮어쓰지 않음). 빈 칸(–)은 사진 채점 기록이 없는 날입니다.</p>
         <div id="ck-editor"></div>
       </section>`;
+      slot.querySelector("#ck-prev").onclick = () => loadChecklist(checklistWeekOffset - 1);
+      slot.querySelector("#ck-last").onclick = () => loadChecklist(-1);
+      slot.querySelector("#ck-this").onclick = () => loadChecklist(0);
+      slot.querySelector("#ck-next").onclick = () => { if (checklistWeekOffset < 0) loadChecklist(checklistWeekOffset + 1); };
       slot.querySelectorAll(".ck-cell").forEach(btn => {
         btn.addEventListener("click", () => {
           const s = btn.dataset.student, d = btn.dataset.date;
@@ -657,46 +691,50 @@
               await fetch(CFG.syncUrl, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
                 body: JSON.stringify({ token: CFG.token, action: "checklist_set", student: s, date: d, items }) });
             } catch (e) { /* 아래에서 다시 불러와 상태를 확인합니다 */ }
-            loadChecklist();
+            loadChecklist(checklistWeekOffset);
           };
         });
       });
     }
 
     // 주간 상금 백데이터 (부모 전용). Apps Script rewards 액션으로 reward_table을 읽습니다.
-    async function loadRewards() {
+    function renderRewards() {
       const slot = document.getElementById("rewards-slot");
       const CFG = window.STUDY_CONFIG || {};
-      if (!CFG.syncUrl || !CFG.token) { slot.innerHTML = ""; return; }
-      slot.innerHTML = `<p class="text-xs text-slate-400">상금 기록을 불러오는 중…</p>`;
-      let j = null;
-      try {
-        const res = await fetch(CFG.syncUrl + "?action=rewards&token=" + encodeURIComponent(CFG.token));
-        j = await res.json();
-      } catch (e) { j = null; }
-      if (!j || !j.ok) { slot.innerHTML = `<p class="text-xs text-rose-700">상금 기록을 불러오지 못했습니다.</p>`; return; }
+      const j = rewardDataCache;
+      if (!slot || !j) return;
 
-      // 이번 주(월요일 시작, 한국 시간) 기준
-      const kst = new Date(Date.now() + 9 * 3600 * 1000);
-      const dow = (kst.getUTCDay() + 6) % 7;
-      const monday = new Date(kst.getTime() - dow * 86400000).toISOString().slice(0, 10);
+      const sel = getWeekRange(rewardWeekOffset);
+      const prev = getWeekRange(-1);
+      const monday = sel.monday;
+      const weekEnd = sel.sunday;
+      const wLabel = weekOffsetLabel(rewardWeekOffset);
       const won = n => Math.round(Number(n) || 0).toLocaleString("ko-KR") + "원";
-      const weekOf = (s) => (j.weeks || []).find(w => w.student === s && w.weekStart === monday) || { assigned: 0, earned: 0 };
+      const weekOf = (s, mon) => (j.weeks || []).find(w => w.student === s && w.weekStart === mon) || { assigned: 0, earned: 0 };
 
-      // 히든 보너스(부모 전용): 이번 주 날짜 범위 안의 금액 합계
-      const weekEnd = new Date(new Date(monday + "T00:00:00Z").getTime() + 6 * 86400000).toISOString().slice(0, 10);
-      const hiddenWeek = key => (j.hidden || [])
-        .filter(h => h.student === key && h.date >= monday && h.date <= weekEnd)
+      // 히든 보너스(부모 전용): 선택한 주 날짜 범위 안의 금액 합계
+      const hiddenInRange = (key, from, to) => (j.hidden || [])
+        .filter(h => h.student === key && h.date >= from && h.date <= to)
         .reduce((s, h) => s + (Number(h.amount) || 0), 0);
 
+      let sumEarned = 0, sumAssigned = 0, sumHidden = 0;
       const cards = Object.keys(STUDENT_META).map(key => {
-        const w = weekOf(key);
+        const w = weekOf(key, monday);
+        const hAmt = hiddenInRange(key, monday, weekEnd);
+        sumEarned += Number(w.earned) || 0;
+        sumAssigned += Number(w.assigned) || 0;
+        sumHidden += hAmt;
         const meta = STUDENT_META[key];
+        const lastW = rewardWeekOffset === 0 ? weekOf(key, prev.monday) : null;
+        const lastLine = lastW
+          ? `<p class="text-[11px] font-semibold text-slate-600 mt-1 pt-1 border-t border-slate-200/80">지난주 획득 ${won(lastW.earned)} <span class="font-normal text-slate-400">(배정 ${won(lastW.assigned)})</span></p>`
+          : "";
         return `<div class="p-3 rounded-xl border border-slate-200 bg-slate-50/70">
           <p class="text-[11px] font-bold text-slate-600">${escapeHtml(meta.label)}</p>
           <p class="text-lg font-extrabold text-amber-800">${won(w.earned).replace("원", "")} / 15,000원</p>
-          <p class="text-[11px] text-slate-500">이번 주 배정 ${won(w.assigned)}</p>
-          <p class="text-[11px] font-semibold text-violet-700 mt-1">🔒 히든 보너스 (부모 전용) 이번 주 ${won(hiddenWeek(key))}</p>
+          <p class="text-[11px] text-slate-500">${wLabel} 배정 ${won(w.assigned)}</p>
+          <p class="text-[11px] font-semibold text-violet-700 mt-1">🔒 히든 보너스 (부모 전용) ${wLabel} ${won(hAmt)}</p>
+          ${lastLine}
         </div>`;
       }).join("");
 
@@ -710,9 +748,10 @@
         g.original += Number(r.original) || 0;
         if (r.status === "시간외") g.late = true;
       });
-      const lateBlock = Object.keys(lateGroups).length ? `<div class="space-y-2">
+      const lateSorted = Object.values(lateGroups).sort((a, b) => (b.date < a.date ? -1 : b.date > a.date ? 1 : 0));
+      const lateBlock = lateSorted.length ? `<div class="space-y-2">
           <p class="text-xs font-bold text-slate-700">마감 이후 채점 (시간외)</p>
-          ${Object.values(lateGroups).map(g => {
+          ${lateSorted.map(g => {
             const meta = STUDENT_META[g.student] || { label: g.student };
             return `<div class="flex items-center justify-between gap-2 p-2.5 rounded-lg border border-slate-200 bg-white">
               <div class="min-w-0">
@@ -724,7 +763,8 @@
           }).join("")}
         </div>` : "";
 
-      const rows = (j.rows || []).slice().sort((a, b) => (b.date < a.date ? -1 : b.date > a.date ? 1 : 0));
+      const allRows = (j.rows || []).slice().sort((a, b) => (b.date < a.date ? -1 : b.date > a.date ? 1 : 0));
+      const rows = rewardShowAllRows ? allRows : allRows.filter(r => r.date >= monday && r.date <= weekEnd);
       const detail = rows.length ? rows.map(r => {
         const meta = STUDENT_META[r.student] || { label: r.student };
         const got = r.result === "O";
@@ -737,18 +777,37 @@
           <td class="px-2 py-1.5 text-xs">${escapeHtml(r.result)}</td>
           <td class="px-2 py-1.5 text-xs text-right font-bold ${got ? "text-amber-800" : "text-slate-400"}">${got ? won(r.amount) : "0원"}</td>
         </tr>`;
-      }).join("") : `<tr><td colspan="7" class="px-2 py-3 text-xs text-center text-slate-400">기록이 없습니다.</td></tr>`;
+      }).join("") : `<tr><td colspan="7" class="px-2 py-3 text-xs text-center text-slate-400">${rewardShowAllRows ? "기록이 없습니다." : `${wLabel}(${monday} ~ ${weekEnd}) 기록이 없습니다.`}</td></tr>`;
+
+      const btnBase = "text-[11px] font-bold px-2 py-1 rounded-md border transition active:scale-95";
+      const btnOn = btnBase + " bg-amber-700 text-white border-amber-700";
+      const btnOff = btnBase + " bg-white text-slate-700 border-slate-200 hover:bg-slate-50";
 
       slot.innerHTML = `
         <section class="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
-          <div class="flex items-center justify-between">
-            <h2 class="text-sm font-bold text-slate-800">주간 상금 (백데이터)</h2>
-            <span class="text-[11px] text-slate-500">이번 주 시작 ${monday} · 월~금 3,000원/일</span>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold text-slate-800">주간 상금 (백데이터)</h2>
+              <p class="text-[11px] text-slate-500">${monday} ~ ${weekEnd} (${wLabel}) · 월~금 3,000원/일</p>
+            </div>
+            <div class="flex items-center gap-1">
+              <button type="button" id="rw-prev" class="${btnOff}">◀ 이전 주</button>
+              <button type="button" id="rw-last" class="${rewardWeekOffset === -1 ? btnOn : btnOff}">지난주</button>
+              <button type="button" id="rw-this" class="${rewardWeekOffset === 0 ? btnOn : btnOff}">이번 주</button>
+              <button type="button" id="rw-next" class="${btnOff} disabled:opacity-40" ${rewardWeekOffset >= 0 ? "disabled" : ""}>다음 주 ▶</button>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-amber-50/70 border border-amber-200/80 px-3 py-2 text-xs">
+            <span class="font-bold text-amber-900">${wLabel} 전체 합계 (학생 1·2·3)</span>
+            <span class="font-extrabold text-amber-900">획득 ${won(sumEarned)} <span class="font-medium text-amber-800/80">/ 배정 ${won(sumAssigned)}${sumHidden ? ` · 히든 ${won(sumHidden)}` : ""}</span></span>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">${cards}</div>
           ${lateBlock}
-          <details>
-            <summary class="text-xs font-bold text-slate-700 cursor-pointer">문항별 배정·획득 내역 보기</summary>
+          <details ${rewardShowAllRows ? "open" : ""}>
+            <summary class="text-xs font-bold text-slate-700 cursor-pointer">문항별 배정·획득 내역 보기 (${rewardShowAllRows ? `전체 ${rows.length}건` : `${wLabel} ${rows.length}건`})</summary>
+            <div class="mt-2 flex items-center justify-end">
+              <button type="button" id="rw-toggle-rows" class="text-[11px] font-bold text-blue-700 bg-blue-50 border border-blue-200 rounded-md px-2.5 py-1 active:scale-95">${rewardShowAllRows ? `${wLabel} 내역만 보기` : `전체 주차 내역 보기 (${allRows.length}건)`}</button>
+            </div>
             <div class="overflow-x-auto mt-2">
               <table class="w-full text-left">
                 <thead><tr class="text-[11px] text-slate-500">
@@ -760,6 +819,12 @@
             </div>
           </details>
         </section>`;
+
+      slot.querySelector("#rw-prev").onclick = () => { rewardWeekOffset--; renderRewards(); };
+      slot.querySelector("#rw-last").onclick = () => { rewardWeekOffset = -1; renderRewards(); };
+      slot.querySelector("#rw-this").onclick = () => { rewardWeekOffset = 0; renderRewards(); };
+      slot.querySelector("#rw-next").onclick = () => { if (rewardWeekOffset < 0) { rewardWeekOffset++; renderRewards(); } };
+      slot.querySelector("#rw-toggle-rows").onclick = () => { rewardShowAllRows = !rewardShowAllRows; renderRewards(); };
 
       // 예외 인정 버튼: 부모 토큰으로 reward_exception 호출 후 다시 불러옵니다.
       slot.querySelectorAll(".exc-btn").forEach(btn => {
@@ -775,6 +840,21 @@
           loadRewards();
         });
       });
+    }
+
+    async function loadRewards() {
+      const slot = document.getElementById("rewards-slot");
+      const CFG = window.STUDY_CONFIG || {};
+      if (!CFG.syncUrl || !CFG.token) { slot.innerHTML = ""; return; }
+      slot.innerHTML = `<p class="text-xs text-slate-400">상금 기록을 불러오는 중…</p>`;
+      let j = null;
+      try {
+        const res = await fetch(CFG.syncUrl + "?action=rewards&token=" + encodeURIComponent(CFG.token));
+        j = await res.json();
+      } catch (e) { j = null; }
+      if (!j || !j.ok) { slot.innerHTML = `<p class="text-xs text-rose-700">상금 기록을 불러오지 못했습니다.</p>`; return; }
+      rewardDataCache = j;
+      renderRewards();
     }
   </script>
 </body>
