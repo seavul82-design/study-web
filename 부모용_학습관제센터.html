@@ -82,6 +82,7 @@
         <span id="mode-helper-text">전체 보기: 주별 핵심 써머리 및 7일 활동 히트맵 · 학생이나 요일 칸을 누르면 상세로 이동합니다.</span>
         <div class="flex items-center gap-2.5 shrink-0">
           <span id="record-count-label">누적 기록 0건</span>
+          <button id="btn-recalc-rewards" type="button" class="text-amber-700 hover:text-amber-800 font-bold">⚖ 상금 재계산</button>
           <button id="btn-refresh-all" type="button" class="text-teal-700 hover:text-teal-800 font-bold">↻ 새로고침</button>
           <button id="btn-open-clear" type="button" class="text-slate-400 hover:text-rose-600 font-semibold">전체 초기화</button>
         </div>
@@ -226,6 +227,59 @@
       const v = Math.round(Number(n) || 0);
       if (v <= 0) return "";
       return v.toLocaleString("ko-KR") + "원";
+    }
+    // 시트에서 "1-1" 등이 날짜(ISO)로 자동 변환된 문항번호를 원래 M-D 형태로 복원
+    function formatItemNo(no) {
+      const s = String(no == null ? "" : no).trim();
+      if (/^\d{4}-\d{2}-\d{2}T/.test(s)) {
+        const dt = new Date(s);
+        if (!isNaN(dt.getTime())) {
+          const kst = new Date(dt.getTime() + 9 * 3600 * 1000);
+          return (kst.getUTCMonth() + 1) + "-" + kst.getUTCDate();
+        }
+      }
+      return s;
+    }
+    function isWeekdayDate(dateStr) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dateStr || ""))) return false;
+      const idx = (new Date(dateStr + "T00:00:00Z").getUTCDay() + 6) % 7;
+      return idx >= 0 && idx <= 4;
+    }
+    // 평일(월~금) 정상 채점이 있는데 해당 날짜·학생의 총 배정액이 0원인 경우 감지
+    function getZeroAssignedGroups(studentFilter) {
+      const byKey = {};
+      (rewardData && Array.isArray(rewardData.rows) ? rewardData.rows : []).forEach(r => {
+        if (!isWeekdayDate(r.date)) return;
+        if (studentFilter && studentFilter !== "all" && r.student !== studentFilter) return;
+        if (r.status === "시간외") return;
+        const k = r.date + "|" + r.student;
+        const g = byKey[k] || (byKey[k] = { date: r.date, student: r.student, count: 0, assigned: 0 });
+        g.count++;
+        g.assigned += Number(r.amount) || 0;
+      });
+      return Object.values(byKey)
+        .filter(g => g.count > 0 && g.assigned === 0)
+        .sort((a, b) => (b.date < a.date ? -1 : b.date > a.date ? 1 : 0));
+    }
+    async function runRewardRecalc(triggerBtn) {
+      const CFG = window.STUDY_CONFIG || {};
+      if (!CFG.syncUrl || !CFG.token) { showToast("동기화 서버가 연결되지 않았습니다."); return; }
+      if (triggerBtn) triggerBtn.disabled = true;
+      showToast("상금 배정표를 다시 계산하는 중입니다…");
+      try {
+        const res = await fetch(CFG.syncUrl, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ token: CFG.token, action: "reward_recalc" })
+        });
+        const j = await res.json();
+        if (j && j.ok) showToast(`상금 재계산 완료 (${j.recalculated || 0}문항 반영)`);
+        else showToast("상금 재계산에 실패했습니다.");
+      } catch (e) {
+        showToast("네트워크 오류로 재계산하지 못했습니다.");
+      }
+      if (triggerBtn) triggerBtn.disabled = false;
+      await loadRewards();
     }
 
     function loadState() {
@@ -475,6 +529,16 @@
 
       const lateGroups = getLateGroups("all");
       const pendingLate = lateGroups.filter(g => g.late);
+      const zeroGroups = getZeroAssignedGroups("all");
+      const zeroAlertHtml = zeroGroups.length ? `
+        <section class="bg-rose-50 border border-rose-200 rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-2.5">
+          <div class="text-xs text-rose-900 space-y-0.5">
+            <p class="font-extrabold">⚠️ 평일 배정 금액 0원 감지 (${zeroGroups.length}건)</p>
+            <p class="text-[11px] text-rose-800">${zeroGroups.map(g => `${escapeHtml(g.date)} ${(STUDENT_META[g.student]?.name || g.student)} (${g.count}문항)`).join(" · ")} — 상금 백데이터 시트 반영 후 재계산이 필요합니다.</p>
+          </div>
+          <button type="button" class="recalc-now-btn shrink-0 text-xs font-bold px-3 py-1.5 rounded-lg bg-rose-700 hover:bg-rose-600 text-white active:scale-95">지금 상금 재계산</button>
+        </section>
+      ` : "";
       const weekRecords = state.records.filter(r => r.date >= range.monday && r.date <= range.sunday);
       const weakTop = getWeakCodes(weekRecords, 6);
 
@@ -597,6 +661,7 @@
 
       root.innerHTML = `
         <!-- Weekly Summary KPI Strip -->
+        ${zeroAlertHtml}
         <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 tabular">
           <div class="bg-white rounded-2xl border border-slate-200 p-3.5">
             <p class="text-xs text-slate-500 font-medium">${wLabel} 합산 획득 상금</p>
@@ -795,7 +860,7 @@
         const got = r.result === "O";
         return `<tr class="border-t border-slate-100 text-xs">
           <td class="py-1.5 px-2 tabular text-slate-500"><button type="button" data-pick-day="${escapeHtml(r.date)}" class="hover:text-teal-700 hover:underline">${escapeHtml(r.date)}</button></td>
-          <td class="py-1.5 px-2">${escapeHtml(r.subject)} ${escapeHtml(r.no)}번</td>
+          <td class="py-1.5 px-2">${escapeHtml(r.subject)} ${escapeHtml(formatItemNo(r.no))}번</td>
           <td class="py-1.5 px-2 font-mono text-slate-500">${escapeHtml(r.level)}</td>
           <td class="py-1.5 px-2 text-right tabular">${won(r.amount)}</td>
           <td class="py-1.5 px-2 text-center font-bold ${got ? "text-emerald-700" : r.result === "★" ? "text-amber-700" : "text-sky-700"}">${escapeHtml(r.result)}</td>
@@ -924,7 +989,7 @@
       const gradeBody = b.grades.length ? b.grades.map(r => {
         const got = r.result === "O";
         return `<tr class="border-t border-slate-100 text-xs">
-          <td class="py-1.5 px-2">${escapeHtml(r.subject)} ${escapeHtml(r.no)}번</td>
+          <td class="py-1.5 px-2">${escapeHtml(r.subject)} ${escapeHtml(formatItemNo(r.no))}번</td>
           <td class="py-1.5 px-2 font-mono text-slate-500">${escapeHtml(r.level)}</td>
           <td class="py-1.5 px-2 text-right tabular">${won(r.amount)}</td>
           <td class="py-1.5 px-2 text-center font-bold ${got ? "text-emerald-700" : r.result === "★" ? "text-amber-700" : "text-sky-700"}">${escapeHtml(r.result)}</td>
@@ -1121,6 +1186,10 @@
           renderDashboard();
           window.scrollTo({ top: 0, behavior: "smooth" });
         });
+      });
+
+      root.querySelectorAll(".recalc-now-btn").forEach(btn => {
+        btn.addEventListener("click", () => runRewardRecalc(btn));
       });
 
       root.querySelectorAll(".exc-btn").forEach(btn => {
@@ -1377,6 +1446,10 @@
     document.getElementById("wk-last").addEventListener("click", () => changeWeek(-1));
     document.getElementById("wk-this").addEventListener("click", () => changeWeek(0));
     document.getElementById("wk-next").addEventListener("click", () => { if (weekOffset < 0) changeWeek(weekOffset + 1); });
+
+    document.getElementById("btn-recalc-rewards").addEventListener("click", function () {
+      runRewardRecalc(this);
+    });
 
     document.getElementById("btn-refresh-all").addEventListener("click", () => {
       if (window.StudyCore && window.StudyCore.pullNow) window.StudyCore.pullNow();
