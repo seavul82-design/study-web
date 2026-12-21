@@ -13,6 +13,12 @@
   var CFG = window.STUDY_CONFIG || {};
   var MAX_BYTES = 1.5 * 1024 * 1024;
   var SUBJECTS = ["자동 감지", "수학", "영어", "국어", "과학", "사회", "역사"];
+  var activeDateSetter = null;
+
+  function kstDate(offsetDays) {
+    var d = new Date(Date.now() + 9 * 3600 * 1000 + (offsetDays || 0) * 86400000);
+    return d.toISOString().slice(0, 10);
+  }
 
   function esc(s) {
     return String(s == null ? "" : s)
@@ -99,13 +105,23 @@
     var box = opts.container;
     if (!box) return;
     var enabled = !!CFG.gradeUrl;
-    var state = { blob: null, previewUrl: null, busy: false, result: null, subject: "", saved: false };
+    var todayInit = kstDate(0);
+    var state = { blob: null, previewUrl: null, busy: false, result: null, subject: "", studyDate: todayInit, saved: false };
 
     box.innerHTML =
       '<div class="bg-white rounded-xl border border-slate-200 p-3.5 space-y-3" id="pg-card">' +
         '<div class="flex items-center justify-between">' +
           '<h2 class="text-sm font-bold text-slate-800">📸 사진 찍어 자동 채점</h2>' +
           '<span class="text-[11px] text-slate-500">문제 풀이를 찍으면 O · △ · ★ 로 채점</span>' +
+        '</div>' +
+        '<div class="rounded-lg bg-slate-50 border border-slate-200 p-2 space-y-1.5">' +
+          '<div class="flex items-center gap-1.5">' +
+            '<span class="text-[11px] font-bold text-slate-700 shrink-0">학습 날짜</span>' +
+            '<button id="pg-date-today" type="button" class="text-[11px] font-bold px-2 py-1 rounded-md bg-slate-800 text-white active:scale-95">오늘</button>' +
+            '<button id="pg-date-yest" type="button" class="text-[11px] font-bold px-2 py-1 rounded-md bg-white border border-slate-200 text-slate-700 active:scale-95">어제</button>' +
+            '<input id="pg-date" type="date" value="' + todayInit + '" max="' + todayInit + '" aria-label="학습지 날짜" class="flex-1 min-w-0 text-xs bg-white border border-slate-200 rounded-md px-2 py-1 text-slate-800" />' +
+          '</div>' +
+          '<p id="pg-date-hint" class="hidden text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-md px-2 py-1"></p>' +
         '</div>' +
         '<div class="grid grid-cols-3 gap-2">' +
           '<button id="pg-cam-open" type="button" class="text-xs font-bold text-white bg-slate-800 rounded-lg py-2.5 active:scale-95">📷 카메라로 찍기</button>' +
@@ -131,6 +147,46 @@
     var goBtn = box.querySelector("#pg-go");
     var statusEl = box.querySelector("#pg-status");
     var resultEl = box.querySelector("#pg-result");
+    var dateInput = box.querySelector("#pg-date");
+    var dateTodayBtn = box.querySelector("#pg-date-today");
+    var dateYestBtn = box.querySelector("#pg-date-yest");
+    var dateHintEl = box.querySelector("#pg-date-hint");
+
+    function updateDateUI() {
+      var curToday = kstDate(0);
+      var curYest = kstDate(-1);
+      dateInput.max = curToday;
+      dateInput.value = state.studyDate;
+      var activeCls = "text-[11px] font-bold px-2 py-1 rounded-md bg-slate-800 text-white active:scale-95";
+      var idleCls = "text-[11px] font-bold px-2 py-1 rounded-md bg-white border border-slate-200 text-slate-700 active:scale-95";
+      dateTodayBtn.className = state.studyDate === curToday ? activeCls : idleCls;
+      dateYestBtn.className = state.studyDate === curYest ? activeCls : idleCls;
+      if (state.studyDate < curToday) {
+        dateHintEl.textContent = "📅 지난 학습지 (" + state.studyDate + ") 채점 모드 · 오답·습관체크는 해당 날짜로 기록되며, 상금은 부모님 예외 인정 시 반영됩니다.";
+        dateHintEl.classList.remove("hidden");
+      } else {
+        dateHintEl.classList.add("hidden");
+      }
+    }
+
+    function setStudyDate(dateStr, scroll) {
+      var curToday = kstDate(0);
+      var d = /^\d{4}-\d{2}-\d{2}$/.test(String(dateStr || "")) ? String(dateStr) : curToday;
+      if (d > curToday) d = curToday;
+      state.studyDate = d;
+      updateDateUI();
+      if (scroll) {
+        var card = box.querySelector("#pg-card");
+        if (card && card.scrollIntoView) card.scrollIntoView({ behavior: "smooth", block: "start" });
+        setStatus(d + " 학습지 채점이 선택되었습니다. 풀이를 찍어 주세요.", "ok");
+      }
+    }
+
+    dateTodayBtn.addEventListener("click", function () { setStudyDate(kstDate(0)); });
+    dateYestBtn.addEventListener("click", function () { setStudyDate(kstDate(-1)); });
+    dateInput.addEventListener("change", function () { setStudyDate(dateInput.value); });
+    activeDateSetter = setStudyDate;
+    updateDateUI();
 
     if (!enabled) {
       statusEl.textContent = "자동 채점 서버가 아직 연결되지 않았습니다. 사진은 찍어 두고, 아래 방법으로 기록하세요.";
@@ -200,6 +256,7 @@
       setStatus("서버에서 채점하고 있습니다. 잠시만 기다려 주세요.");
       resultEl.innerHTML = "";
       state.subject = box.querySelector("#pg-subject").value;
+      var targetDate = state.studyDate || kstDate(0);
       blobToBase64(state.blob).then(function (b64) {
         return requestGrade(opts.student, state.subject, b64);
       }).then(function (j) {
@@ -210,7 +267,7 @@
           showFallback((j && j.message) || "자동 채점에 실패했습니다. 수동으로 기록하거나 제미나이 앱에 질문해 주세요.");
           return;
         }
-        renderResult(j.result);
+        renderResult(j.result, targetDate);
       });
     });
 
@@ -236,8 +293,12 @@
       });
     }
 
-    function renderResult(r) {
-      state.result = { subject: r.subject, summary: r.summary, needsVideo: r.needsVideo, videoTopic: r.videoTopic, items: initItems(r), checklist: r.checklist || null };
+    function renderResult(r, targetDate) {
+      state.result = {
+        subject: r.subject, summary: r.summary, needsVideo: r.needsVideo, videoTopic: r.videoTopic,
+        items: initItems(r), checklist: r.checklist || null,
+        studyDate: targetDate || state.studyDate || kstDate(0)
+      };
       state.saved = false;
       setStatus("채점 완료. 읽은 답을 확인해 주세요.", "ok");
       drawResult();
@@ -249,14 +310,15 @@
     function saveChecklist(R) {
       var C = R && R.checklist;
       if (!C || !C.visible || !CFG.syncUrl || !CFG.token) return;
-      var today = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+      var targetDate = (R && R.studyDate) || kstDate(0);
+      var dateLabel = targetDate !== kstDate(0) ? targetDate + " " : "오늘 ";
       fetch(CFG.syncUrl, {
         method: "POST",
         headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({ token: CFG.token, action: "checklist_save", student: opts.student, date: today, items: C.items })
+        body: JSON.stringify({ token: CFG.token, action: "checklist_save", student: opts.student, date: targetDate, items: C.items })
       }).then(function (res) { return res.json(); })
         .then(function (j) {
-          if (j && j.ok) setStatus("오늘 습관 체크 " + (C.score || 0) + "/10 점 기록 (AI 인식, 부모 확인 가능)", "ok");
+          if (j && j.ok) setStatus(dateLabel + "습관 체크 " + (C.score || 0) + "/10 점 기록 (AI 인식, 부모 확인 가능)", "ok");
         })
         .catch(function () { /* 저장 실패해도 채점 결과는 그대로 보입니다 */ });
     }
@@ -267,12 +329,12 @@
       if (!R || !CFG.syncUrl || !CFG.token) { R.rewardTotal = 0; drawResult(); return; }
       R.rewardTotal = null;
       drawResult();
-      var today = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+      var targetDate = R.studyDate || kstDate(0);
       fetch(CFG.syncUrl, {
         method: "POST",
         headers: { "Content-Type": "text/plain;charset=utf-8" },
         body: JSON.stringify({
-          token: CFG.token, action: "grade_reward", student: opts.student, date: today, subject: R.subject,
+          token: CFG.token, action: "grade_reward", student: opts.student, date: targetDate, subject: R.subject,
           items: R.items.map(function (it) { return { no: it.no, result: it.result, level: it.level, subject: it.subject, printed: it.printed === true, concept: it.conceptCode || "" }; })
         })
       }).then(function (res) { return res.json(); })
@@ -378,14 +440,20 @@
                 : '<p class="text-[11px] text-emerald-700 font-semibold">저장할 오답이 없어요.</p>')));
       }
 
+      var studyDate = R.studyDate || kstDate(0);
+      var isPast = studyDate !== kstDate(0);
+      var lateMsg = isPast
+        ? "지난 날짜 학습지 채점입니다. 상금은 부모 화면에서 '예외 인정' 시 반영됩니다 (해설·오답 저장 정상)."
+        : "마감 시간이 지나 이번 채점은 상금 0원입니다 (해설·복습은 정상)";
+
       resultEl.innerHTML =
         '<div class="rounded-xl bg-amber-50 border border-amber-200 p-4 text-center">' +
-          '<p class="text-[11px] font-bold text-amber-800">이번 채점 획득 상금</p>' +
-          (R.late ? '<p class="text-[11px] font-semibold text-rose-700 mt-1">마감 시간이 지나 이번 채점은 상금 0원입니다 (해설·복습은 정상)</p>' : '') +
+          '<p class="text-[11px] font-bold text-amber-800">' + (isPast ? esc(studyDate) + ' 지난 학습지 상금' : '이번 채점 획득 상금') + '</p>' +
+          (R.late ? '<p class="text-[11px] font-semibold text-rose-700 mt-1">' + lateMsg + '</p>' : '') +
           '<p class="text-3xl font-extrabold text-amber-900 mt-1" id="pg-earned">' + (R.rewardTotal == null ? "계산 중…" : won(earned)) + '</p>' +
         '</div>' +
         '<div class="rounded-lg bg-slate-50 border border-slate-200 p-2.5">' +
-          '<div class="flex items-center justify-between"><span class="text-xs font-bold text-slate-800">' + esc(R.subject) + '</span></div>' +
+          '<div class="flex items-center justify-between"><span class="text-xs font-bold text-slate-800">' + esc(R.subject) + '</span><span class="text-[11px] font-mono text-slate-500">' + esc(studyDate) + (isPast ? ' · 지난 학습지' : '') + '</span></div>' +
           '<p class="text-[11px] text-slate-600 mt-1">' + esc(R.summary) + '</p>' +
           (R.needsVideo && R.videoTopic ? '<p class="text-[11px] text-indigo-700 mt-1">개념 보충 추천: ' + esc(R.videoTopic) + '</p>' : '') +
         '</div>' +
@@ -476,8 +544,11 @@
       var correct = R.items.filter(function (it) { return it.result === "O"; }).length;
       var earned = R.rewardTotal || 0;
       if (!chosen.length && earned <= 0) { setStatus("저장할 내용이 없습니다.", "err"); return; }
+      var studyDate = R.studyDate || kstDate(0);
+      var isPast = studyDate !== kstDate(0);
       try {
         if (opts.onSave) opts.onSave({
+          studyDate: studyDate,
           subject: R.subject,
           summary: R.summary,
           totalCount: R.items.length,
@@ -494,12 +565,17 @@
         });
         state.saved = true;
         drawResult();
-        setStatus("오답 기록장과 오늘 타임라인에 저장했습니다.", "ok");
+        setStatus((isPast ? studyDate + " 학습지 결과를 " : "") + "오답 기록장과 오늘 타임라인에 저장했습니다.", "ok");
       } catch (e) {
         setStatus("저장하지 못했습니다. 다시 눌러 주세요.", "err");
       }
     }
   }
 
-  window.PhotoGrader = { mount: mount, compress: compress, blobToBase64: blobToBase64 };
+  window.PhotoGrader = {
+    mount: mount,
+    compress: compress,
+    blobToBase64: blobToBase64,
+    setDate: function (dateStr, scroll) { if (activeDateSetter) activeDateSetter(dateStr, scroll); }
+  };
 })();

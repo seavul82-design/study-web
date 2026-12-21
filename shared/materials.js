@@ -43,14 +43,46 @@
       statusEl.className = "text-[11px] " + (tone === "err" ? "text-rose-700" : "text-slate-500");
     }
 
-    function render(files) {
+    function kstToday() {
+      return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+    }
+
+    function extractDate(title, folderMonth) {
+      var s = String(title || "");
+      var m = /(\d{4}-\d{2}-\d{2})/.exec(s);
+      if (m) return m[1];
+      var k = /(1[0-2]|0?[1-9])월\s*([12]\d|3[01]|0?[1-9])일/.exec(s);
+      if (k) {
+        var yr = /^\d{4}/.test(String(folderMonth || "")) ? String(folderMonth).slice(0, 4) : kstToday().slice(0, 4);
+        return yr + "-" + ("0" + k[1]).slice(-2) + "-" + ("0" + k[2]).slice(-2);
+      }
+      return "";
+    }
+
+    function render(files, folderMonth) {
       if (!files.length) {
         listEl.innerHTML = '<div class="text-[11px] text-slate-400">아직 올라온 자료가 없습니다.</div>';
         return;
       }
+      var today = kstToday();
+      var canGrade = opts.student !== "parent" && !!(window.PhotoGrader && window.PhotoGrader.setDate);
       listEl.innerHTML = files.map(function (f) {
-        return '<a href="' + esc(f.url) + '" target="_blank" rel="noopener" class="block text-xs bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg px-3 py-2 text-slate-800 break-all">📄 ' + esc(f.title) + '</a>';
+        var d = extractDate(f.title, folderMonth);
+        var gradeBtn = (canGrade && d && d <= today)
+          ? '<button type="button" data-grade-date="' + esc(d) + '" class="shrink-0 text-[11px] font-bold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg px-2.5 py-2 active:scale-95">이 날짜 채점</button>'
+          : '';
+        return '<div class="flex items-stretch gap-1.5">' +
+          '<a href="' + esc(f.url) + '" target="_blank" rel="noopener" class="flex-1 min-w-0 block text-xs bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg px-3 py-2 text-slate-800 break-all">📄 ' + esc(f.title) + '</a>' +
+          gradeBtn +
+        '</div>';
       }).join("");
+      if (canGrade) {
+        listEl.querySelectorAll("button[data-grade-date]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            window.PhotoGrader.setDate(btn.dataset.gradeDate, true);
+          });
+        });
+      }
     }
 
     loadBtn.addEventListener("click", function () {
@@ -63,7 +95,7 @@
         loadBtn.disabled = false;
         if (!j || !j.ok) { setStatus("자료 목록을 받지 못했습니다.", "err"); return; }
         setStatus(j.month ? j.month + " 자료 " + j.files.length + "개" : "", "");
-        render(j.files || []);
+        render(j.files || [], j.month || "");
       }).catch(function () {
         loadBtn.disabled = false;
         setStatus("인터넷 연결을 확인한 뒤 다시 눌러 주세요.", "err");
