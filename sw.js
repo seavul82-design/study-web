@@ -4,7 +4,7 @@
  * - Apps Script(동기화) 요청은 가로채지 않음
  * 파일을 수정할 때는 아래 VERSION 숫자를 올리세요(옛 캐시 정리용).
  */
-const VERSION = "study-app-v1";
+const VERSION = "study-app-v2";
 const TAILWIND_HOST = "cdn.tailwindcss.com";
 
 self.addEventListener("install", (event) => {

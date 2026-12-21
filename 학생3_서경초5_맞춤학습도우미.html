@@ -1325,13 +1325,17 @@
     function savePhotoGrade(data) {
       const subjMap = { "수학": "수학", "영어": "영어", "국어": "국어", "과학": "과학/사회", "사회": "과학/사회", "역사": "과학/사회" };
       const hm = getNowHHMM();
+      const today = kstToday();
+      const studyDate = data.studyDate || today;
+      const isPast = studyDate !== today;
+      const dateTag = isPast ? `[${studyDate.slice(5).replace("-", "/")} 보충] ` : "";
       const errs = state.errors[state.student];
       data.items.forEach(it => {
         errs.unshift({
-          id: "err_" + Date.now() + "_" + Math.floor(Math.random() * 1000), date: kstToday(),
+          id: "err_" + Date.now() + "_" + Math.floor(Math.random() * 1000), date: studyDate,
           code: it.conceptCode,
           type: it.result === "★" ? "star" : "tri",
-          memo: ("📸 " + it.no + "번 · " + it.explanation).slice(0, 120),
+          memo: ("📸 " + dateTag + it.no + "번 · " + it.explanation).slice(0, 120),
           resolved: false,
           source: "photo"
         });
@@ -1341,14 +1345,16 @@
         subject: subjMap[data.subject] || "오답 복습",
         start: hm,
         end: hm,
-        status: "사진 채점",
+        status: isPast ? "지난 채점" : "사진 채점",
         source: "photo",
-        summary: data.correctCount + "/" + data.totalCount + " 정답"
+        studyDate: studyDate,
+        summary: dateTag + data.correctCount + "/" + data.totalCount + " 정답"
       });
       saveState();
       renderChecklist();
+      renderReview();
       renderShare();
-      showToast("사진 채점 결과를 저장했습니다.");
+      showToast(isPast ? `${studyDate} 지난 학습지 채점 결과를 저장했습니다.` : "사진 채점 결과를 저장했습니다.");
     }
     if (window.PhotoGrader) {
       PhotoGrader.mount({
