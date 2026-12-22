@@ -88,10 +88,35 @@
     }).then(function (j) { clearTimeout(timer); return j; });
   }
 
-  function requestGrade(student, subject, image) {
-    return postJson(CFG.gradeUrl, {
+  var daySchemaCache = {};
+
+  function fetchDaySchema(student, dateStr) {
+    if (!CFG.syncUrl || !CFG.token) return Promise.resolve("");
+    var key = dateStr + "|" + student;
+    if (Object.prototype.hasOwnProperty.call(daySchemaCache, key)) {
+      return Promise.resolve(daySchemaCache[key]);
+    }
+    var ctl = new AbortController();
+    var timer = setTimeout(function () { ctl.abort(); }, 4500);
+    var url = CFG.syncUrl + "?action=day_schema&student=" + encodeURIComponent(student) +
+      "&date=" + encodeURIComponent(dateStr) + "&token=" + encodeURIComponent(CFG.token);
+    return fetch(url, { signal: ctl.signal })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        clearTimeout(timer);
+        var txt = (j && j.ok && j.hasSchema && j.text) ? String(j.text) : "";
+        daySchemaCache[key] = txt;
+        return txt;
+      })
+      .catch(function () { clearTimeout(timer); return ""; });
+  }
+
+  function requestGrade(student, subject, image, daySchema) {
+    var payload = {
       student: student, subject: subject === "자동 감지" ? "" : subject, image: image, mime: "image/jpeg"
-    }, 45000).then(function (j) {
+    };
+    if (daySchema) payload.daySchema = daySchema;
+    return postJson(CFG.gradeUrl, payload, 45000).then(function (j) {
       if (!j || !j.ok) return j;
       return j;
     });
@@ -285,8 +310,9 @@
       state.subject = box.querySelector("#pg-subject").value;
       var targetDate = state.studyDate || kstDate(0);
       var targetExtra = !!state.extraMode;
-      blobToBase64(state.blob).then(function (b64) {
-        return requestGrade(opts.student, state.subject, b64);
+      var schemaPromise = targetExtra ? Promise.resolve("") : fetchDaySchema(opts.student, targetDate);
+      Promise.all([blobToBase64(state.blob), schemaPromise]).then(function (pair) {
+        return requestGrade(opts.student, state.subject, pair[0], pair[1]);
       }).then(function (j) {
         state.busy = false;
         goBtn.disabled = false;
@@ -315,7 +341,7 @@
           result: it.result, explanation: it.explanation,
           level: ["L1", "L2", "L3"].indexOf(it.level) >= 0 ? it.level : "L1",
           subject: it.subject || r.subject, printed: it.printed === true,
-          correctAnswer: "", corrected: false,
+          correctAnswer: it.correctAnswer || "", corrected: false,
           status: auto ? "auto" : "pending", editing: false, busy: false, error: ""
         };
       });
@@ -448,9 +474,10 @@
           '<div class="flex items-center gap-1.5 flex-wrap">' +
             '<span class="text-xs font-extrabold px-1.5 py-0.5 rounded ' + badgeCls(it.result) + '">' + esc(it.result) + '</span>' +
             '<span class="text-xs font-bold text-slate-800">' + esc(it.no) + '번</span>' +
+            '<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">' + esc(it.subject) + ' · ' + esc(it.level) + '</span>' +
             '<span class="text-[11px] font-mono text-slate-500">' + esc(it.conceptCode) + '</span>' + conf +
           '</div>' +
-          '<p class="text-[11px] text-slate-700 mt-1">읽은 답: <strong>' + esc(it.studentAnswer) + '</strong></p>' +
+          '<p class="text-[11px] text-slate-700 mt-1">읽은 답: <strong>' + esc(it.studentAnswer) + '</strong>' + (it.correctAnswer ? ' · 정답: <strong class="text-emerald-700">' + esc(it.correctAnswer) + '</strong>' : '') + '</p>' +
           '<p class="text-[11px] text-slate-600 mt-0.5 break-words">' + esc(it.explanation) + '</p>' +
           '<p class="text-[10px] font-semibold mt-1 ' + statusCls + '">' + statusText + '</p>' +
           actions + simBlock + errLine +

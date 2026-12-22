@@ -66,6 +66,10 @@
 
     function capture() {
       if (done) return;
+      if (video.readyState < 2 || !video.videoWidth || !video.videoHeight) {
+        msg.textContent = "카메라 화면을 준비 중입니다. 1초 뒤 다시 찍기를 눌러 주세요.";
+        return;
+      }
       var c = document.createElement("canvas");
       c.width = video.videoWidth; c.height = video.videoHeight;
       c.getContext("2d").drawImage(video, 0, 0, c.width, c.height);
