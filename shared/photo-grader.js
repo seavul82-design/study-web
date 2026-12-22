@@ -26,15 +26,21 @@
       .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
 
-  /* 사진 줄이기 · JPEG 압축 (긴 변 1280px, 0.75 → 부족하면 1024px, 0.6) */
+  /* 사진 줄이기 · 고화질 JPEG 압축 (긴 변 1920px, 0.85 → 1600px, 0.75 → 1280px, 0.65) */
   function compress(file) {
     var url = URL.createObjectURL(file);
+    var steps = [
+      { maxSide: 1920, quality: 0.85 },
+      { maxSide: 1600, quality: 0.75 },
+      { maxSide: 1280, quality: 0.65 }
+    ];
     return new Promise(function (resolve, reject) {
       var img = new Image();
       img.onload = function () {
-        var maxSide = 1280, quality = 0.75, attempt = 0;
+        var attempt = 0;
         (function tryOnce() {
-          var scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+          var st = steps[attempt];
+          var scale = Math.min(1, st.maxSide / Math.max(img.naturalWidth, img.naturalHeight));
           var w = Math.max(1, Math.round(img.naturalWidth * scale));
           var h = Math.max(1, Math.round(img.naturalHeight * scale));
           var canvas = document.createElement("canvas");
@@ -44,14 +50,12 @@
           ctx.fillRect(0, 0, w, h);
           ctx.drawImage(img, 0, 0, w, h);
           canvas.toBlob(function (blob) {
-            URL.revokeObjectURL(url);
-            if (!blob) return reject(new Error("compress"));
-            if (blob.size <= MAX_BYTES) return resolve(blob);
+            if (!blob) { URL.revokeObjectURL(url); return reject(new Error("compress")); }
+            if (blob.size <= MAX_BYTES) { URL.revokeObjectURL(url); return resolve(blob); }
             attempt++;
-            if (attempt >= 2) return reject(new Error("too_large"));
-            maxSide = 1024; quality = 0.6;
+            if (attempt >= steps.length) { URL.revokeObjectURL(url); return reject(new Error("too_large")); }
             tryOnce();
-          }, "image/jpeg", quality);
+          }, "image/jpeg", st.quality);
         })();
       };
       img.onerror = function () { URL.revokeObjectURL(url); reject(new Error("image")); };
@@ -87,7 +91,7 @@
   function requestGrade(student, subject, image) {
     return postJson(CFG.gradeUrl, {
       student: student, subject: subject === "자동 감지" ? "" : subject, image: image, mime: "image/jpeg"
-    }, 30000).then(function (j) {
+    }, 45000).then(function (j) {
       if (!j || !j.ok) return j;
       return j;
     });
@@ -106,7 +110,7 @@
     if (!box) return;
     var enabled = !!CFG.gradeUrl;
     var todayInit = kstDate(0);
-    var state = { blob: null, previewUrl: null, busy: false, result: null, subject: "", studyDate: todayInit, saved: false };
+    var state = { blob: null, previewUrl: null, busy: false, result: null, subject: "", studyDate: todayInit, extraMode: false, saved: false };
 
     box.innerHTML =
       '<div class="bg-white rounded-xl border border-slate-200 p-3.5 space-y-3" id="pg-card">' +
@@ -121,7 +125,13 @@
             '<button id="pg-date-yest" type="button" class="text-[11px] font-bold px-2 py-1 rounded-md bg-white border border-slate-200 text-slate-700 active:scale-95">어제</button>' +
             '<input id="pg-date" type="date" value="' + todayInit + '" max="' + todayInit + '" aria-label="학습지 날짜" class="flex-1 min-w-0 text-xs bg-white border border-slate-200 rounded-md px-2 py-1 text-slate-800" />' +
           '</div>' +
+          '<div class="flex items-center gap-1.5 pt-1 border-t border-slate-200/70">' +
+            '<span class="text-[11px] font-bold text-slate-700 shrink-0">자료 구분</span>' +
+            '<button id="pg-mode-regular" type="button" class="flex-1 text-[11px] font-bold px-2 py-1 rounded-md bg-slate-800 text-white active:scale-95">정규 학습지</button>' +
+            '<button id="pg-mode-extra" type="button" class="flex-1 text-[11px] font-bold px-2 py-1 rounded-md bg-white border border-slate-200 text-slate-700 active:scale-95">추가 자율 풀이 (문제집)</button>' +
+          '</div>' +
           '<p id="pg-date-hint" class="hidden text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-md px-2 py-1"></p>' +
+          '<p id="pg-extra-hint" class="hidden text-[11px] font-semibold text-violet-800 bg-violet-50 border border-violet-200 rounded-md px-2 py-1">📚 별도 문제집·학교 프린트 자율 풀이 모드 · 정규 학습지 상금과 별도로 기록됩니다.</p>' +
         '</div>' +
         '<div class="grid grid-cols-3 gap-2">' +
           '<button id="pg-cam-open" type="button" class="text-xs font-bold text-white bg-slate-800 rounded-lg py-2.5 active:scale-95">📷 카메라로 찍기</button>' +
@@ -130,6 +140,7 @@
           '<label class="text-center text-xs font-bold text-slate-800 bg-slate-100 rounded-lg py-2.5 cursor-pointer active:scale-95">앨범에서 고르기' +
             '<input id="pg-album" type="file" accept="image/*" class="hidden" /></label>' +
         '</div>' +
+        '<p class="text-[10px] text-slate-500">💡 한 번에 1쪽씩, 밝은 곳에서 글자가 선명하게 수직으로 찍으면 인식률이 가장 높아요.</p>' +
         '<img id="pg-preview" alt="" class="hidden w-full max-h-64 object-contain rounded-lg border border-slate-200 bg-slate-50" />' +
         '<div class="flex gap-2">' +
           '<select id="pg-subject" class="text-xs bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-2">' +
@@ -151,6 +162,22 @@
     var dateTodayBtn = box.querySelector("#pg-date-today");
     var dateYestBtn = box.querySelector("#pg-date-yest");
     var dateHintEl = box.querySelector("#pg-date-hint");
+    var modeRegBtn = box.querySelector("#pg-mode-regular");
+    var modeExtraBtn = box.querySelector("#pg-mode-extra");
+    var extraHintEl = box.querySelector("#pg-extra-hint");
+
+    function updateModeUI() {
+      var onCls = "flex-1 text-[11px] font-bold px-2 py-1 rounded-md bg-slate-800 text-white active:scale-95";
+      var onExtraCls = "flex-1 text-[11px] font-bold px-2 py-1 rounded-md bg-violet-700 text-white active:scale-95";
+      var offCls = "flex-1 text-[11px] font-bold px-2 py-1 rounded-md bg-white border border-slate-200 text-slate-700 active:scale-95";
+      modeRegBtn.className = state.extraMode ? offCls : onCls;
+      modeExtraBtn.className = state.extraMode ? onExtraCls : offCls;
+      if (state.extraMode) extraHintEl.classList.remove("hidden");
+      else extraHintEl.classList.add("hidden");
+    }
+    modeRegBtn.addEventListener("click", function () { state.extraMode = false; updateModeUI(); });
+    modeExtraBtn.addEventListener("click", function () { state.extraMode = true; updateModeUI(); });
+    updateModeUI();
 
     function updateDateUI() {
       var curToday = kstDate(0);
@@ -257,6 +284,7 @@
       resultEl.innerHTML = "";
       state.subject = box.querySelector("#pg-subject").value;
       var targetDate = state.studyDate || kstDate(0);
+      var targetExtra = !!state.extraMode;
       blobToBase64(state.blob).then(function (b64) {
         return requestGrade(opts.student, state.subject, b64);
       }).then(function (j) {
@@ -267,7 +295,7 @@
           showFallback((j && j.message) || "자동 채점에 실패했습니다. 수동으로 기록하거나 제미나이 앱에 질문해 주세요.");
           return;
         }
-        renderResult(j.result, targetDate);
+        renderResult(j.result, targetDate, targetExtra);
       });
     });
 
@@ -293,11 +321,12 @@
       });
     }
 
-    function renderResult(r, targetDate) {
+    function renderResult(r, targetDate, isExtra) {
       state.result = {
         subject: r.subject, summary: r.summary, needsVideo: r.needsVideo, videoTopic: r.videoTopic,
         items: initItems(r), checklist: r.checklist || null,
-        studyDate: targetDate || state.studyDate || kstDate(0)
+        studyDate: targetDate || state.studyDate || kstDate(0),
+        extraMode: !!isExtra
       };
       state.saved = false;
       setStatus("채점 완료. 읽은 답을 확인해 주세요.", "ok");
@@ -335,6 +364,7 @@
         headers: { "Content-Type": "text/plain;charset=utf-8" },
         body: JSON.stringify({
           token: CFG.token, action: "grade_reward", student: opts.student, date: targetDate, subject: R.subject,
+          extraMode: !!R.extraMode,
           items: R.items.map(function (it) { return { no: it.no, result: it.result, level: it.level, subject: it.subject, printed: it.printed === true, concept: it.conceptCode || "" }; })
         })
       }).then(function (res) { return res.json(); })
